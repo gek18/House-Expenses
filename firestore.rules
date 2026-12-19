@@ -10,35 +10,51 @@ service cloud.firestore {
     function member(houseId) {
       return /databases/$(database)/documents/houses/$(houseId)/members/$(request.auth.uid);
     }
+    function user() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+    function activeMember(houseId) {
+      return signedIn() && get(user()).data.houseId == houseId && exists(member(houseId));
+    }
     function isName(value) {
-      return value is string && value.size() > 0 && value.size() <= 40;
+      return value is string && value.size() <= 40 && value.matches('.*\\S.*');
     }
 
     // Which house a user is in. Only they can see or change it.
     match /users/{uid} {
-      allow read, delete: if signedIn() && request.auth.uid == uid;
-      allow create, update: if signedIn() && request.auth.uid == uid
+      allow get: if signedIn() && request.auth.uid == uid;
+      // No in-place switch. Leave first, then join with a fresh invitation check.
+      allow delete: if signedIn() && request.auth.uid == uid
+        && !existsAfter(member(resource.data.houseId));
+      allow create: if signedIn() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['houseId'])
+        && request.resource.data.houseId is string
+        && request.resource.data.houseId.matches('^[a-zA-Z0-9_-]+$')
+        && !exists(member(request.resource.data.houseId))
         && existsAfter(member(request.resource.data.houseId));
     }
 
     match /houses/{houseId} {
-      allow get: if signedIn() && exists(member(houseId));
+      allow get: if activeMember(houseId);
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['name', 'inviteCode'])
         && isName(request.resource.data.name)
         && request.resource.data.inviteCode.matches('^[A-HJKMNP-Z2-9]{8}$')
+        && getAfter(user()).data.houseId == houseId
         && existsAfter(member(houseId))
         && getAfter(/databases/$(database)/documents/invites/$(request.resource.data.inviteCode)).data.houseId == houseId;
 
       match /members/{uid} {
-        allow read: if signedIn() && exists(member(houseId));
+        allow read: if activeMember(houseId);
         // Joining: only as yourself, and only with the house's own code.
         allow create: if signedIn() && request.auth.uid == uid
+          && !exists(user())
+          && getAfter(user()).data.houseId == houseId
           && request.resource.data.keys().hasOnly(['name', 'inviteCode'])
           && isName(request.resource.data.name)
           && request.resource.data.inviteCode == getAfter(house(houseId)).data.inviteCode;
-        allow delete: if signedIn() && request.auth.uid == uid;
+        allow delete: if signedIn() && request.auth.uid == uid
+          && get(user()).data.houseId == houseId && !existsAfter(user());
       }
     }
 

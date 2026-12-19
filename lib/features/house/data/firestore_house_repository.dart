@@ -53,6 +53,7 @@ class FirestoreHouseRepository implements HouseRepository {
     final house = _db.collection('houses').doc();
     final code = newInviteCode();
     return _db.runTransaction((tx) async {
+      await _requireNoHouse(tx, userId);
       tx.set(house, {'name': houseName, 'inviteCode': code});
       tx.set(_invite(code), {'houseId': house.id});
       _addMember(tx, house.id, userId, memberName, code);
@@ -66,11 +67,17 @@ class FirestoreHouseRepository implements HouseRepository {
     required String code,
   }) => _guard(
     () => _db.runTransaction((tx) async {
+      await _requireNoHouse(tx, userId);
       final invite = (await tx.get(_invite(code))).data();
       if (invite == null) throw HouseFailure.invalidCode;
       _addMember(tx, invite['houseId'] as String, userId, memberName, code);
     }),
   );
+
+  // Reading inside the transaction makes concurrent joins retry on conflict.
+  Future<void> _requireNoHouse(Transaction tx, String userId) async {
+    if ((await tx.get(_user(userId))).exists) throw HouseFailure.alreadyMember;
+  }
 
   void _addMember(
     Transaction tx,
@@ -87,11 +94,13 @@ class FirestoreHouseRepository implements HouseRepository {
   // shortcut: a house stays stored after its last member leaves, clean up with
   // a Cloud Function if empty houses ever add up.
   @override
-  Future<void> leaveHouse(String userId) => _guard(
+  Future<void> leaveHouse(String userId, {String? expectedHouseId}) => _guard(
     () => _db.runTransaction((tx) async {
       final user = (await tx.get(_user(userId))).data();
       if (user == null) return;
-      tx.delete(_members(user['houseId'] as String).doc(userId));
+      final current = user['houseId'] as String;
+      if (expectedHouseId != null && current != expectedHouseId) return;
+      tx.delete(_members(current).doc(userId));
       tx.delete(_user(userId));
     }),
   );

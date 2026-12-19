@@ -30,7 +30,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('مغادرة'));
     await tester.pumpAndSettle();
-    expect(houses.calls.last, 'leave');
+    expect(houses.calls.last, 'leave h');
     expect(find.text('بيت جديد'), findsOneWidget);
   });
 
@@ -46,6 +46,16 @@ void main() {
 
     expect(houses.calls, ['join ABCD2345 as وسام']);
     expect(find.text('بيت الطلاب'), findsOneWidget);
+  });
+
+  testWidgets('a concurrent membership is explained', (tester) async {
+    final houses = FakeHouseRepository()..failure = HouseFailure.alreadyMember;
+    await pumpApp(tester, FakeAuthService(emailUser), houses);
+    await fill(tester, 'memberName', 'وسام');
+    await fill(tester, 'houseName', 'بيتنا');
+    await tester.tap(find.text('إنشاء البيت'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('أنت عضو في بيت بالفعل'), findsOneWidget);
   });
 
   testWidgets('a wrong code is explained', (tester) async {

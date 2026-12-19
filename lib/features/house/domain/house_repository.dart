@@ -1,7 +1,12 @@
 import 'house.dart';
 
 /// Why a [HouseRepository] call failed. Every method throws only this.
-enum HouseFailure implements Exception { invalidCode, network, unknown }
+enum HouseFailure implements Exception {
+  invalidCode,
+  alreadyMember,
+  network,
+  unknown,
+}
 
 /// A user belongs to one house at a time.
 abstract interface class HouseRepository {
@@ -23,6 +28,7 @@ abstract interface class HouseRepository {
     required String code,
   });
 
-  /// Removes everything stored about the user. Does nothing without a house.
-  Future<void> leaveHouse(String userId);
+  /// Only leave the displayed house. Account deletion omits the expected ID
+  /// to remove the current membership, if any.
+  Future<void> leaveHouse(String userId, {String? expectedHouseId});
 }

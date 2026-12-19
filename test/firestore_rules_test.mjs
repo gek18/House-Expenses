@@ -87,3 +87,43 @@ test('leaving removes access', async () => {
   assert.equal(await commit('omar', remove('houses/h1/members/omar'), remove('users/omar')), 200);
   assert.equal(await read('omar', 'houses/h1'), 403);
 });
+
+test('both membership records must be created and removed together', async () => {
+  const writes = join('rita', 'h1', CODE);
+  for (const write of writes) assert.equal(await commit('rita', write), 403);
+  assert.equal(await commit('rita', ...writes), 200);
+  for (const path of ['users/rita', 'houses/h1/members/rita']) {
+    assert.equal(await commit('rita', remove(path)), 403);
+  }
+  assert.equal(await read('rita', 'houses/h1'), 200);
+});
+
+test('a second house requires leaving the first even with a valid code', async () => {
+  const code = 'BBBB2222';
+  assert.equal(await commit('ben', ...create('ben', 'h2', code)), 200);
+  assert.equal(await commit('ben', ...create('ben', 'h3', 'CCCC3333')), 403);
+  assert.equal(await commit('ben', ...join('ben', 'h1', CODE)), 403);
+  assert.equal(await commit('ben', join('ben', 'h1', CODE)[0]), 403);
+  assert.equal(await read('ben', 'houses/h1'), 403);
+  assert.equal(await read('ben', 'houses/h2'), 200);
+  assert.equal(await commit('ben', remove('users/ben'), remove('houses/h2/members/ben')), 200);
+  assert.equal(await commit('ben', ...join('ben', 'h1', CODE)), 200);
+  assert.equal(await read('ben', 'houses/h2/members'), 403);
+});
+
+test('competing requests cannot create two memberships', async () => {
+  const results = await Promise.all(['h4', 'h5'].map((id, i) =>
+    commit('zoe', ...create('zoe', id, ['DDDD4444', 'EEEE5555'][i]))));
+  assert.deepEqual(results.sort(), [200, 403]);
+  const access = await Promise.all(['h4', 'h5'].map(id => read('zoe', 'houses/' + id)));
+  assert.deepEqual(access.sort(), [200, 403]);
+});
+
+test('rejects anonymous writes, blank names and unexpected fields', async () => {
+  assert.equal(await commit(null, ...join('anon', 'h1', CODE)), 403);
+  for (const data of [{ name: '   ' }, { name: 'x'.repeat(41) }, { role: 'admin' }]) {
+    assert.equal(await commit('max',
+      set('houses/h1/members/max', { name: 'max', inviteCode: CODE, ...data }),
+      set('users/max', { houseId: 'h1' })), 403);
+  }
+});

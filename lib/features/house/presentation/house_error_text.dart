@@ -12,6 +12,8 @@ class HouseErrorText extends StatelessWidget {
     liveRegion: true,
     child: Text(switch (error) {
       HouseFailure.invalidCode => 'لا يوجد بيت بهذا الرمز. تأكد منه.',
+      HouseFailure.alreadyMember =>
+        'أنت عضو في بيت بالفعل. غادره أولاً للانضمام إلى بيت آخر.',
       HouseFailure.network => 'لا يوجد اتصال بالإنترنت. حاول مرة أخرى.',
       _ => 'حدث خطأ. حاول مرة أخرى.',
     }, style: TextStyle(color: Theme.of(context).colorScheme.error)),

@@ -41,13 +41,13 @@ class HouseScreen extends ConsumerWidget {
     if (confirmed != true || !context.mounted) return;
     await ref
         .read(houseControllerProvider.notifier)
-        .run((houses) => houses.leaveHouse(userId));
+        .run((houses) => houses.leaveHouse(userId, expectedHouseId: houseId));
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.listen(houseIdProvider(userId), (_, next) {
-      if (next.hasValue && next.value == null) {
+      if (next.hasValue && next.value != houseId) {
         Navigator.popUntil(context, (route) => route.isFirst);
       }
     });

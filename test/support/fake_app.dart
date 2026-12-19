@@ -106,7 +106,8 @@ class FakeHouseRepository implements HouseRepository {
   );
 
   @override
-  Future<void> leaveHouse(String userId) => _do('leave', null);
+  Future<void> leaveHouse(String userId, {String? expectedHouseId}) =>
+      _do('leave $expectedHouseId', null);
 }
 
 Future<void> pumpApp(
