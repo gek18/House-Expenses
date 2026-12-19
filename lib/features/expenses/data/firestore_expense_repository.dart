@@ -2,6 +2,14 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../domain/expense.dart';
 import '../domain/expense_repository.dart';
+import 'firestore_expense_codec.dart';
+
+ExpenseFailure expenseFailureFromCode(String code) => switch (code) {
+  'permission-denied' || 'unauthenticated' => ExpenseFailure.forbidden,
+  'not-found' => ExpenseFailure.missing,
+  'unavailable' || 'deadline-exceeded' => ExpenseFailure.network,
+  _ => ExpenseFailure.unknown,
+};
 
 class FirestoreExpenseRepository implements ExpenseRepository {
   FirestoreExpenseRepository(this.db);
@@ -21,24 +29,31 @@ class FirestoreExpenseRepository implements ExpenseRepository {
           .orderBy('day', descending: true)
           .snapshots()
           .map(
-            (snapshot) => snapshot.docs.map((doc) {
-              final data = doc.data();
-              final day = (data['day'] as Timestamp).toDate().toUtc();
-              return Expense(
-                id: doc.id,
-                description: data['description'] as String,
-                payerId: data['payerId'] as String,
-                amount: data['amount'] as int,
-                date: DateTime(day.year, day.month, day.day),
-                participantIds: (data['participants'] as List).cast<String>(),
-              );
-            }).toList(),
-          );
+            (snapshot) => List<Expense>.unmodifiable(
+              snapshot.docs.map(
+                (doc) => FirestoreExpenseCodec.decode(doc.id, doc.data()),
+              ),
+            ),
+          )
+          .handleError((Object error, StackTrace stack) {
+            Error.throwWithStackTrace(
+              expenseFailureFromCode((error as FirebaseException).code),
+              stack,
+            );
+          }, test: (error) => error is FirebaseException);
+
+  Future<void> _write(Future<void> Function() operation) async {
+    try {
+      await operation();
+    } on FirebaseException catch (error, stack) {
+      Error.throwWithStackTrace(expenseFailureFromCode(error.code), stack);
+    }
+  }
 
   Iterable<Future<void>> _registerMissing(
     DocumentReference<Map<String, dynamic>> house,
     Expense expense,
-    Set<dynamic> verified,
+    Set<String> verified,
   ) sync* {
     for (final uid in expense.participantIds.where(
       (id) => !verified.contains(id),
@@ -52,13 +67,16 @@ class FirestoreExpenseRepository implements ExpenseRepository {
   }
 
   @override
-  Future<void> save(String houseId, Expense expense) async {
+  Future<void> save(String houseId, Expense expense) => _write(() async {
     final house = db.doc('houses/$houseId');
     final verified =
-        ((await house.get()).data()?['expenseMembers'] as List? ?? []).toSet();
+        ((await house.get()).data()?['expenseMembers'] as List? ?? [])
+            .cast<String>()
+            .toSet();
     if (expense.id.isNotEmpty) {
       final old = await _expenses(houseId).doc(expense.id).get();
-      verified.addAll(old.get('participants') as List);
+      if (!old.exists) throw ExpenseFailure.missing;
+      verified.addAll((old.get('participants') as List).cast<String>());
     }
     // Concurrent first uses can register the same ID. Array union is idempotent.
     await Future.wait(_registerMissing(house, expense, verified));
@@ -66,14 +84,7 @@ class FirestoreExpenseRepository implements ExpenseRepository {
     final ref = expense.id.isEmpty
         ? collection.doc()
         : collection.doc(expense.id);
-    final date = expense.date;
-    final data = <String, dynamic>{
-      'description': expense.description,
-      'payerId': expense.payerId,
-      'amount': expense.amount,
-      'day': DateTime.utc(date.year, date.month, date.day),
-      'participants': expense.participantIds,
-    };
+    final data = FirestoreExpenseCodec.encode(expense);
     return db.runTransaction<void>((tx) async {
       if (expense.id.isEmpty) {
         tx.set(ref, data);
@@ -81,11 +92,12 @@ class FirestoreExpenseRepository implements ExpenseRepository {
         tx.update(ref, data);
       }
     });
-  }
+  });
 
   @override
-  Future<void> remove(String houseId, String id) =>
-      db.runTransaction<void>((tx) async {
-        tx.delete(_expenses(houseId).doc(id));
-      });
+  Future<void> remove(String houseId, String id) => _write(
+    () => db.runTransaction<void>((tx) async {
+      tx.delete(_expenses(houseId).doc(id));
+    }),
+  );
 }

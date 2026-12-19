@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/house.dart';
-import 'house_controller.dart';
+import 'house_view_model.dart';
 import 'house_error_text.dart';
 import 'house_setup_screen.dart';
 

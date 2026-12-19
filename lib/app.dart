@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'features/auth/presentation/account_screen.dart';
-import 'features/auth/presentation/auth_controller.dart';
+import 'features/auth/presentation/auth_view_model.dart';
 import 'features/auth/presentation/sign_in_screen.dart';
 import 'features/expenses/presentation/expenses_screen.dart';
 import 'features/house/presentation/house_gate.dart';

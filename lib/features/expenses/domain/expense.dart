@@ -29,6 +29,8 @@ class Expense {
   /// The payer is absent when they only paid on behalf of others.
   final List<String> participantIds;
 
+  int get reimbursable => amount - (shares[payerId] ?? 0);
+
   /// Each participant's share. Units that do not divide evenly go one each to
   /// the first ids, so the shares always add up to [amount].
   Map<String, int> get shares {

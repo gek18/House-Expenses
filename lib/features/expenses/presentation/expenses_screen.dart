@@ -1,12 +1,10 @@
-import '../domain/money.dart';
-
-import 'package:material_ui/material_ui.dart';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/currency.dart';
 import '../domain/expense.dart';
-import 'expense_controller.dart';
+import '../domain/money.dart';
+import 'expenses_view_model.dart';
 import 'expense_form.dart';
 
 class ExpensesScreen extends ConsumerStatefulWidget {
@@ -33,28 +31,21 @@ class ExpensesScreen extends ConsumerStatefulWidget {
 }
 
 class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
-  static DateTime _month(DateTime date) => DateTime(date.year, date.month);
-  DateTime month = _month(DateTime.now());
+  ExpenseScope get scope => (houseId: widget.houseId, userId: widget.payerId);
+
   void _open([Expense? original]) {
-    final repository = ref.read(expenseRepositoryProvider);
-    Navigator.push(
-      context,
-      MaterialPageRoute<void>(
-        builder: (_) => ExpenseForm(
-          original: original,
-          payerId: widget.payerId,
-          members: widget.members,
-          currency: widget.currency,
-          today: DateTime.now(),
-          save: (expense) async {
-            await repository.save(widget.houseId, expense);
-            if (mounted) {
-              setState(() => month = _month(expense.date));
-            }
-          },
-        ),
-      ),
+    final actions = expenseActionsProvider(scope);
+    if (ref.read(actions).isLoading) return;
+    if (ref.read(actions).hasError) ref.invalidate(actions);
+    final form = ExpenseForm(
+      original: original,
+      payerId: widget.payerId,
+      members: widget.members,
+      currency: widget.currency,
+      today: ref.read(clockProvider)(),
+      houseId: widget.houseId,
     );
+    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => form));
   }
 
   Future<void> _delete(Expense e) async {
@@ -76,25 +67,23 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
       ),
     );
     if (!mounted || ok != true) return;
-    try {
-      await ref.read(expenseRepositoryProvider).remove(widget.houseId, e.id);
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('تعذر حذف المصروف')));
-      }
+    final removed = await ref
+        .read(expenseActionsProvider(scope).notifier)
+        .remove(e);
+    if (mounted && !removed) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('تعذر حذف المصروف')));
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final provider = monthlyExpensesProvider((
-      houseId: widget.houseId,
-      userId: widget.payerId,
-      month: month,
-    ));
+    final provider = monthlyExpensesProvider(scope);
+    final month = ref.watch(expenseMonthProvider(scope));
+    final calendar = ref.watch(expenseMonthProvider(scope).notifier);
+    final actions = ref.watch(expenseActionsProvider(scope).notifier);
+    final busy = ref.watch(expenseActionsProvider(scope)).isLoading;
     final local = MaterialLocalizations.of(context);
-    final current = _month(DateTime.now());
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.houseName),
@@ -112,7 +101,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: widget.members.containsKey(widget.payerId)
+        onPressed: !busy && widget.members.containsKey(widget.payerId)
             ? () => _open()
             : null,
         icon: const Icon(Icons.add),
@@ -128,14 +117,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                   children: [
                     IconButton(
                       tooltip: 'الشهر السابق',
-                      onPressed: month.year == 1900 && month.month == 1
-                          ? null
-                          : () => setState(
-                              () => month = DateUtils.addMonthsToMonthDate(
-                                month,
-                                -1,
-                              ),
-                            ),
+                      onPressed: calendar.canGoBack ? calendar.previous : null,
                       icon: const Icon(Icons.chevron_left),
                     ),
                     Expanded(
@@ -146,14 +128,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                     ),
                     IconButton(
                       tooltip: 'الشهر التالي',
-                      onPressed: month.isBefore(current)
-                          ? () => setState(
-                              () => month = DateUtils.addMonthsToMonthDate(
-                                month,
-                                1,
-                              ),
-                            )
-                          : null,
+                      onPressed: calendar.canGoForward ? calendar.next : null,
                       icon: const Icon(Icons.chevron_right),
                     ),
                   ],
@@ -179,7 +154,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                                 itemCount: items.length,
                                 itemBuilder: (_, i) {
                                   final e = items[i];
-                                  final mine = e.payerId == widget.payerId;
+                                  final mine = actions.owns(e);
                                   final name = mine
                                       ? 'أنت'
                                       : widget.members[e.payerId] ??
@@ -192,6 +167,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                                     isThreeLine: true,
                                     trailing: mine
                                         ? PopupMenuButton<String>(
+                                            enabled: !busy,
                                             tooltip: 'خيارات المصروف',
                                             onSelected: (choice) {
                                               if (choice == 'delete') {

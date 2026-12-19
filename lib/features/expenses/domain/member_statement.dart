@@ -10,7 +10,7 @@ class MemberStatement {
     Iterable<Expense> expenses, {
     required int year,
     required int month,
-  }) : lines = [
+  }) : lines = List<StatementLine>.unmodifiable([
          for (final e in expenses)
            if (e.date.year == year &&
                e.date.month == month &&
@@ -20,7 +20,7 @@ class MemberStatement {
                paid: e.payerId == memberId ? e.amount : 0,
                share: e.shares[memberId] ?? 0,
              ),
-       ];
+       ]);
 
   final String memberId;
   final List<StatementLine> lines;

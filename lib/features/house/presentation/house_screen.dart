@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/house.dart';
-import 'house_controller.dart';
+import 'house_view_model.dart';
 import 'house_error_text.dart';
 
 /// The housemates, and the code that lets another one in.
@@ -39,9 +39,7 @@ class HouseScreen extends ConsumerWidget {
       ),
     );
     if (confirmed != true || !context.mounted) return;
-    await ref
-        .read(houseControllerProvider.notifier)
-        .run((houses) => houses.leaveHouse(userId, expectedHouseId: houseId));
+    await ref.read(houseViewModelProvider.notifier).leave(userId, houseId);
   }
 
   @override
@@ -52,7 +50,7 @@ class HouseScreen extends ConsumerWidget {
       }
     });
     final House? house = ref.watch(houseProvider(houseId)).value;
-    final action = ref.watch(houseControllerProvider);
+    final action = ref.watch(houseViewModelProvider);
 
     return Scaffold(
       appBar: AppBar(title: Text(house?.name ?? '')),

@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/currency.dart';
 import 'currency_picker.dart';
 import '../domain/invite_code.dart';
-import 'house_controller.dart';
+import 'house_view_model.dart';
 import 'house_error_text.dart';
 
 /// Create a house, or join one with a code from a housemate.
@@ -40,23 +40,21 @@ class _HouseSetupScreenState extends ConsumerState<HouseSetupScreen> {
 
   Future<void> _submit() async {
     if (!_form.currentState!.validate()) return;
-    final memberName = _memberName.text.trim();
-    await ref
-        .read(houseControllerProvider.notifier)
-        .run(
-          (houses) => _joining
-              ? houses.joinHouse(
-                  userId: widget.userId,
-                  memberName: memberName,
-                  code: parseInviteCode(_code.text)!,
-                )
-              : houses.createHouse(
-                  userId: widget.userId,
-                  memberName: memberName,
-                  houseName: _houseName.text.trim(),
-                  currency: _currency,
-                ),
-        );
+    final model = ref.read(houseViewModelProvider.notifier);
+    if (_joining) {
+      await model.join(
+        userId: widget.userId,
+        memberName: _memberName.text,
+        code: _code.text,
+      );
+    } else {
+      await model.create(
+        userId: widget.userId,
+        memberName: _memberName.text,
+        houseName: _houseName.text,
+        currency: _currency,
+      );
+    }
   }
 
   static String? _required(String? value) =>
@@ -64,7 +62,7 @@ class _HouseSetupScreenState extends ConsumerState<HouseSetupScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final action = ref.watch(houseControllerProvider);
+    final action = ref.watch(houseViewModelProvider);
     final busy = action.isLoading;
 
     return Scaffold(

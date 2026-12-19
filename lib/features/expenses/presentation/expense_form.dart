@@ -1,14 +1,17 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/currency.dart';
 import '../domain/expense.dart';
 import '../domain/money.dart';
+import 'expense_form_view_model.dart';
+import 'expenses_view_model.dart';
 
-class ExpenseForm extends StatefulWidget {
+class ExpenseForm extends ConsumerStatefulWidget {
   const ExpenseForm({
     required this.payerId,
     required this.currency,
-    required this.save,
+    required this.houseId,
     this.original,
     required this.members,
     required this.today,
@@ -16,37 +19,43 @@ class ExpenseForm extends StatefulWidget {
   });
 
   final Currency currency;
-  final Future<void> Function(Expense) save;
+  final String houseId;
   final Expense? original;
   final String payerId;
   final Map<String, String> members;
   final DateTime today;
 
   @override
-  State<ExpenseForm> createState() => _ExpenseFormState();
+  ConsumerState<ExpenseForm> createState() => _ExpenseFormState();
 }
 
-class _ExpenseFormState extends State<ExpenseForm> {
+class _ExpenseFormState extends ConsumerState<ExpenseForm> {
   final _form = GlobalKey<FormState>();
   final _amount = TextEditingController();
   final _description = TextEditingController();
-  late final _selected =
-      (widget.original?.participantIds ?? widget.members.keys).toSet();
-  bool _saving = false;
-  String? _error;
+  late final args = ExpenseFormArgs(
+    payerId: widget.payerId,
+    currency: widget.currency,
+    today: widget.today,
+    members: widget.members.keys,
+    original: widget.original,
+  );
+  late final draftProvider = expenseFormProvider(args);
+  late final actions = expenseActionsProvider((
+    houseId: widget.houseId,
+    userId: widget.payerId,
+  ));
   @override
   void initState() {
     super.initState();
     if (widget.original case final old?) {
       _amount.text = decimalAmount(old.amount, widget.currency);
       _description.text = old.description;
-      _date = old.date;
     }
   }
 
   String _money(int value) =>
       '${decimalAmount(value, widget.currency)} ${widget.currency.symbol}';
-  late DateTime _date = DateUtils.dateOnly(widget.today);
 
   @override
   void dispose() {
@@ -56,13 +65,16 @@ class _ExpenseFormState extends State<ExpenseForm> {
   }
 
   Future<void> _chooseDate() async {
+    final date = ref.read(draftProvider).date;
     final picked = await showDatePicker(
       context: context,
-      initialDate: _date,
+      initialDate: date,
       firstDate: DateTime(1900),
-      lastDate: _date.isAfter(widget.today) ? _date : widget.today,
+      lastDate: date.isAfter(widget.today) ? date : widget.today,
     );
-    if (mounted && picked != null) setState(() => _date = picked);
+    if (mounted && picked != null) {
+      ref.read(draftProvider.notifier).selectDate(picked);
+    }
   }
 
   String _name(String id) => id == widget.payerId
@@ -70,18 +82,12 @@ class _ExpenseFormState extends State<ExpenseForm> {
       : widget.members[id] ?? 'ساكن سابق';
 
   Future<void> _preview() async {
-    if (!_form.currentState!.validate() || _selected.isEmpty) return;
+    if (!_form.currentState!.validate()) return;
+    final expense = ref
+        .read(draftProvider.notifier)
+        .preview(_amount.text, _description.text);
+    if (expense == null) return;
     FocusScope.of(context).unfocus();
-    final expense = Expense(
-      id: widget.original?.id ?? '',
-      description: _description.text.trim(),
-      amount: parseMinorUnits(_amount.text, widget.currency)!,
-      date: _date,
-      payerId: widget.payerId,
-      participantIds: _selected,
-    );
-    final shares = expense.shares;
-    final due = expense.amount - (shares[widget.payerId] ?? 0);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -101,7 +107,7 @@ class _ExpenseFormState extends State<ExpenseForm> {
             ),
             Text('دفعتَ ${_money(expense.amount)}'),
             const Divider(),
-            for (final entry in shares.entries)
+            for (final entry in expense.shares.entries)
               Row(
                 children: [
                   Expanded(child: Text(_name(entry.key))),
@@ -110,7 +116,7 @@ class _ExpenseFormState extends State<ExpenseForm> {
               ),
             const Divider(),
             Text(
-              'يرجع لك ${_money(due)}',
+              'يرجع لك ${_money(expense.reimbursable)}',
               style: Theme.of(context).textTheme.titleMedium,
             ),
           ],
@@ -127,37 +133,21 @@ class _ExpenseFormState extends State<ExpenseForm> {
         ],
       ),
     );
-    if (!mounted || confirmed != true || _saving) return;
-    setState(() {
-      _saving = true;
-      _error = null;
-    });
-    try {
-      await widget.save(expense);
-      if (mounted) Navigator.pop(context);
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          _saving = false;
-          _error =
-              'تعذر الحفظ. تحقق من الاتصال وعضوية المشاركين ثم أعد المحاولة.';
-        });
-      }
-    }
+    if (!mounted || confirmed != true) return;
+    final saved = await ref.read(actions.notifier).save(expense);
+    if (mounted && saved) Navigator.pop(context);
   }
 
   @override
   Widget build(BuildContext context) {
-    final choices = {
-      ...widget.members.keys,
-      ...?widget.original?.participantIds,
-    };
-    final all = _selected.containsAll(choices);
+    final draft = ref.watch(draftProvider);
+    final model = ref.watch(draftProvider.notifier);
+    final action = ref.watch(actions);
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.original == null ? 'إضافة مصروف' : 'تعديل المصروف'),
       ),
-      body: _saving
+      body: action.isLoading
           ? const Center(child: CircularProgressIndicator())
           : SafeArea(
               child: Center(
@@ -186,9 +176,7 @@ class _ExpenseFormState extends State<ExpenseForm> {
                             hintText: decimalAmount(0, widget.currency),
                             border: OutlineInputBorder(),
                           ),
-                          validator: (text) =>
-                              parseMinorUnits(text ?? '', widget.currency) ==
-                                  null
+                          validator: (text) => !model.validAmount(text ?? '')
                               ? _invalidAmount
                               : null,
                         ),
@@ -203,7 +191,8 @@ class _ExpenseFormState extends State<ExpenseForm> {
                             hintText: 'مثلاً فاتورة الكهرباء',
                             border: OutlineInputBorder(),
                           ),
-                          validator: (text) => (text ?? '').trim().isEmpty
+                          validator: (text) =>
+                              !model.validDescription(text ?? '')
                               ? _missingDescription
                               : null,
                         ),
@@ -213,7 +202,7 @@ class _ExpenseFormState extends State<ExpenseForm> {
                           title: const Text('تاريخ المصروف'),
                           subtitle: Text(
                             MaterialLocalizations.of(context)
-                                .formatFullDate(_date),
+                                .formatFullDate(draft.date),
                           ),
                           onTap: _chooseDate,
                         ),
@@ -222,29 +211,20 @@ class _ExpenseFormState extends State<ExpenseForm> {
                           contentPadding: EdgeInsets.zero,
                           title: const Text('المشاركون'),
                           trailing: TextButton(
-                            onPressed: () => setState(() {
-                              if (all) {
-                                _selected.clear();
-                              } else {
-                                _selected.addAll(choices);
-                              }
-                            }),
-                            child: Text(all ? 'إلغاء الكل' : 'اختيار الكل'),
+                            onPressed: model.toggleAll,
+                            child: Text(
+                              model.allSelected ? 'إلغاء الكل' : 'اختيار الكل',
+                            ),
                           ),
                         ),
-                        for (final id in choices)
+                        for (final id in args.choices)
                           CheckboxListTile(
-                            value: _selected.contains(id),
+                            value: draft.selected.contains(id),
                             title: Text(_name(id)),
-                            onChanged: (checked) => setState(() {
-                              if (checked == true) {
-                                _selected.add(id);
-                              } else {
-                                _selected.remove(id);
-                              }
-                            }),
+                            onChanged: (checked) =>
+                                model.select(id, checked == true),
                           ),
-                        if (_selected.isEmpty)
+                        if (draft.selected.isEmpty)
                           Text(
                             'اختر مشاركاً واحداً على الأقل',
                             style: TextStyle(
@@ -252,9 +232,9 @@ class _ExpenseFormState extends State<ExpenseForm> {
                             ),
                           ),
                         const SizedBox(height: 16),
-                        if (_error != null)
+                        if (action.hasError)
                           Text(
-                            _error!,
+                            'تعذر الحفظ. تحقق من الاتصال وعضوية المشاركين ثم أعد المحاولة.',
                             style: TextStyle(
                               color: Theme.of(context).colorScheme.error,
                             ),
@@ -262,14 +242,10 @@ class _ExpenseFormState extends State<ExpenseForm> {
                         ListenableBuilder(
                           listenable: Listenable.merge([_amount, _description]),
                           builder: (_, _) {
-                            final valid =
-                                _selected.isNotEmpty &&
-                                parseMinorUnits(
-                                      _amount.text,
-                                      widget.currency,
-                                    ) !=
-                                    null &&
-                                _description.text.trim().isNotEmpty;
+                            final valid = model.canPreview(
+                              _amount.text,
+                              _description.text,
+                            );
                             return FilledButton(
                               onPressed: valid ? _preview : null,
                               child: const Text('معاينة التقسيم'),

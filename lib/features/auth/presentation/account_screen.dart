@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../domain/auth_service.dart';
-import 'auth_controller.dart';
+import 'auth_view_model.dart';
 import 'auth_error_text.dart';
 
 class AccountScreen extends ConsumerWidget {
@@ -57,9 +57,7 @@ class AccountScreen extends ConsumerWidget {
       ),
     );
     if (confirmed != true || !context.mounted) return;
-    await ref
-        .read(authControllerProvider.notifier)
-        .run((auth) => auth.deleteAccount(password: password));
+    await ref.read(authViewModelProvider.notifier).deleteAccount(password);
   }
 
   @override
@@ -71,7 +69,7 @@ class AccountScreen extends ConsumerWidget {
       }
     });
     final user = ref.watch(userProvider).value;
-    final action = ref.watch(authControllerProvider);
+    final action = ref.watch(authViewModelProvider);
     final busy = action.isLoading || user == null;
 
     return Scaffold(
@@ -99,9 +97,8 @@ class AccountScreen extends ConsumerWidget {
                   enabled: !busy,
                   leading: const Icon(Icons.logout),
                   title: const Text('تسجيل الخروج'),
-                  onTap: () => ref
-                      .read(authControllerProvider.notifier)
-                      .run((auth) => auth.signOut()),
+                  onTap: () =>
+                      ref.read(authViewModelProvider.notifier).signOut(),
                 ),
                 ListTile(
                   enabled: !busy,

@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'auth_controller.dart';
+import 'auth_view_model.dart';
 import 'auth_error_text.dart';
 
 class SignInScreen extends ConsumerStatefulWidget {
@@ -29,21 +29,16 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
 
   Future<void> _submit() async {
     if (!_form.currentState!.validate()) return;
-    final email = _email.text.trim();
     await ref
-        .read(authControllerProvider.notifier)
-        .run(
-          (auth) => _creating
-              ? auth.createAccount(email, _password.text)
-              : auth.signInWithEmail(email, _password.text),
-        );
+        .read(authViewModelProvider.notifier)
+        .submitEmail(_email.text, _password.text, creating: _creating);
   }
 
   Future<void> _resetPassword() async {
     if (!_emailField.currentState!.validate()) return;
     final sent = await ref
-        .read(authControllerProvider.notifier)
-        .run((auth) => auth.sendPasswordReset(_email.text.trim()));
+        .read(authViewModelProvider.notifier)
+        .resetPassword(_email.text);
     if (!sent || !mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
@@ -54,8 +49,8 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final action = ref.watch(authControllerProvider);
-    final controller = ref.read(authControllerProvider.notifier);
+    final action = ref.watch(authViewModelProvider);
+    final controller = ref.read(authViewModelProvider.notifier);
     final busy = action.isLoading;
 
     return Scaffold(
@@ -157,11 +152,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                       ),
                       const Divider(),
                       OutlinedButton(
-                        onPressed: busy
-                            ? null
-                            : () => controller.run(
-                                (auth) => auth.signInWithGoogle(),
-                              ),
+                        onPressed: busy ? null : controller.signInWithGoogle,
                         child: const Text('المتابعة بحساب Google'),
                       ),
                       // Apple on Android needs a separate Apple Services ID.
@@ -171,11 +162,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                             backgroundColor: Colors.black,
                             foregroundColor: Colors.white,
                           ),
-                          onPressed: busy
-                              ? null
-                              : () => controller.run(
-                                  (auth) => auth.signInWithApple(),
-                                ),
+                          onPressed: busy ? null : controller.signInWithApple,
                           icon: const Icon(Icons.apple),
                           label: const Text('المتابعة بحساب Apple'),
                         ),

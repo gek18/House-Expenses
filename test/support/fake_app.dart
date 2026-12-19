@@ -3,15 +3,15 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:house_expenses/app.dart';
-import 'package:house_expenses/features/expenses/presentation/expense_controller.dart';
+import 'package:house_expenses/features/expenses/presentation/expenses_view_model.dart';
 import 'package:house_expenses/features/expenses/domain/expense.dart';
 import 'package:house_expenses/features/expenses/domain/expense_repository.dart';
 import 'package:house_expenses/core/currency.dart';
 import 'package:house_expenses/features/auth/domain/auth_service.dart';
-import 'package:house_expenses/features/auth/presentation/auth_controller.dart';
+import 'package:house_expenses/features/auth/presentation/auth_view_model.dart';
 import 'package:house_expenses/features/house/domain/house.dart';
 import 'package:house_expenses/features/house/domain/house_repository.dart';
-import 'package:house_expenses/features/house/presentation/house_controller.dart';
+import 'package:house_expenses/features/house/presentation/house_view_model.dart';
 
 const AppUser emailUser = (
   id: '1',

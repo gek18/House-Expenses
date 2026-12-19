@@ -7,11 +7,11 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
 import 'features/auth/data/firebase_auth_service.dart';
-import 'features/auth/presentation/auth_controller.dart';
+import 'features/auth/presentation/auth_view_model.dart';
 import 'features/expenses/data/firestore_expense_repository.dart';
-import 'features/expenses/presentation/expense_controller.dart';
+import 'features/expenses/presentation/expenses_view_model.dart';
 import 'features/house/data/firestore_house_repository.dart';
-import 'features/house/presentation/house_controller.dart';
+import 'features/house/presentation/house_view_model.dart';
 import 'firebase_options.dart';
 
 Future<void> main() async {
