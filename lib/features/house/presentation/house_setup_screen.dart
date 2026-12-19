@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/currency.dart';
+import 'currency_picker.dart';
 import '../domain/invite_code.dart';
 import 'house_controller.dart';
 import 'house_error_text.dart';
@@ -26,6 +28,7 @@ class _HouseSetupScreenState extends ConsumerState<HouseSetupScreen> {
   final _houseName = TextEditingController();
   final _code = TextEditingController();
   bool _joining = false;
+  Currency _currency = Currency.turkish;
 
   @override
   void dispose() {
@@ -51,6 +54,7 @@ class _HouseSetupScreenState extends ConsumerState<HouseSetupScreen> {
                   userId: widget.userId,
                   memberName: memberName,
                   houseName: _houseName.text.trim(),
+                  currency: _currency,
                 ),
         );
   }
@@ -144,6 +148,32 @@ class _HouseSetupScreenState extends ConsumerState<HouseSetupScreen> {
                           border: OutlineInputBorder(),
                         ),
                         validator: _required,
+                      ),
+                    if (!_joining)
+                      OutlinedButton(
+                        key: const Key('currency'),
+                        onPressed: busy
+                            ? null
+                            : () async {
+                                final picked = await showDialog<Currency>(
+                                  context: context,
+                                  builder: (_) =>
+                                      CurrencyPicker(selected: _currency),
+                                );
+                                if (mounted && picked != null) {
+                                  setState(() => _currency = picked);
+                                }
+                              },
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'عملة البيت · ${_currency.label}  ${_currency.code}  ${_currency.symbol}',
+                              ),
+                            ),
+                            const Icon(Icons.expand_more),
+                          ],
+                        ),
                       ),
                     if (action.hasError) HouseErrorText(action.error!),
                     FilledButton(

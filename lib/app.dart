@@ -46,7 +46,12 @@ class _SignedInHome extends StatelessWidget {
       userId: userId,
       onOpenAccount: openAccount,
       builder: (house) => ExpensesScreen(
+        key: ValueKey((house.id, userId)),
+        houseId: house.id,
+        currency: house.currency,
         houseName: house.name,
+        payerId: userId,
+        members: {for (final m in house.members) m.id: m.name},
         onOpenHouse: () => open(HouseScreen(userId: userId, houseId: house.id)),
         onOpenAccount: openAccount,
       ),

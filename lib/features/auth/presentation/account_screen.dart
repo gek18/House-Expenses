@@ -24,7 +24,9 @@ class AccountScreen extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           spacing: 16,
           children: [
-            const Text('سنحذف حسابك وبياناتك. لا يمكن التراجع عن ذلك.'),
+            const Text(
+              'سنحذف حسابك وعضويتك. تبقى المصاريف المشتركة وأوصافها ومعرّفات المشاركين في سجل البيت. لا يمكن التراجع عن الحذف.',
+            ),
             if (needsPassword)
               TextField(
                 obscureText: true,

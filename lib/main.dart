@@ -8,6 +8,8 @@ import 'package:material_ui/material_ui.dart';
 import 'app.dart';
 import 'features/auth/data/firebase_auth_service.dart';
 import 'features/auth/presentation/auth_controller.dart';
+import 'features/expenses/data/firestore_expense_repository.dart';
+import 'features/expenses/presentation/expense_controller.dart';
 import 'features/house/data/firestore_house_repository.dart';
 import 'features/house/presentation/house_controller.dart';
 import 'firebase_options.dart';
@@ -31,6 +33,9 @@ Widget composeApp() {
         ),
       ),
       houseRepositoryProvider.overrideWithValue(houses),
+      expenseRepositoryProvider.overrideWithValue(
+        FirestoreExpenseRepository(FirebaseFirestore.instance),
+      ),
     ],
     child: const HouseExpensesApp(),
   );

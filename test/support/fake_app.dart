@@ -3,6 +3,10 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:house_expenses/app.dart';
+import 'package:house_expenses/features/expenses/presentation/expense_controller.dart';
+import 'package:house_expenses/features/expenses/domain/expense.dart';
+import 'package:house_expenses/features/expenses/domain/expense_repository.dart';
+import 'package:house_expenses/core/currency.dart';
 import 'package:house_expenses/features/auth/domain/auth_service.dart';
 import 'package:house_expenses/features/auth/presentation/auth_controller.dart';
 import 'package:house_expenses/features/house/domain/house.dart';
@@ -80,11 +84,13 @@ class FakeHouseRepository implements HouseRepository {
     required String userId,
     required String memberName,
     required String houseName,
+    required Currency currency,
   }) => _do(
     'create $houseName as $memberName',
     House(
       id: 'h',
       name: houseName,
+      currency: currency,
       inviteCode: 'ABCD2345',
       members: [(id: userId, name: memberName)],
     ),
@@ -110,15 +116,52 @@ class FakeHouseRepository implements HouseRepository {
       _do('leave $expectedHouseId', null);
 }
 
+class FakeExpenses implements ExpenseRepository {
+  final items = <Expense>[];
+  final changes = StreamController<void>.broadcast();
+  @override
+  Stream<List<Expense>> watchMonth(String houseId, DateTime month) async* {
+    List<Expense> current() => items
+        .where((e) => e.date.year == month.year && e.date.month == month.month)
+        .toList();
+    yield current();
+    yield* changes.stream.map((_) => current());
+  }
+
+  @override
+  Future<void> save(String houseId, Expense e) async {
+    items.removeWhere((i) => i.id == e.id);
+    items.add(
+      Expense(
+        id: e.id.isEmpty ? 'new' : e.id,
+        description: e.description,
+        payerId: e.payerId,
+        amount: e.amount,
+        date: e.date,
+        participantIds: e.participantIds,
+      ),
+    );
+    changes.add(null);
+  }
+
+  @override
+  Future<void> remove(String houseId, String id) async {
+    items.removeWhere((e) => e.id == id);
+    changes.add(null);
+  }
+}
+
 Future<void> pumpApp(
   WidgetTester tester,
   FakeAuthService auth, [
   FakeHouseRepository? houses,
+  FakeExpenses? expenses,
 ]) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         authServiceProvider.overrideWithValue(auth),
+        expenseRepositoryProvider.overrideWithValue(expenses ?? FakeExpenses()),
         houseRepositoryProvider.overrideWithValue(
           houses ?? FakeHouseRepository(),
         ),

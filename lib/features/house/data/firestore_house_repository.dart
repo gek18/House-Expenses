@@ -2,6 +2,7 @@ import 'dart:developer';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../../core/currency.dart';
 import '../domain/house.dart';
 import '../domain/house_repository.dart';
 import '../domain/invite_code.dart';
@@ -35,6 +36,7 @@ class FirestoreHouseRepository implements HouseRepository {
       (members) => House(
         id: houseId,
         name: house['name'] as String,
+        currency: Currency.fromCode(house['currency'] as String?),
         inviteCode: house['inviteCode'] as String,
         members: [
           for (final member in members.docs)
@@ -49,12 +51,17 @@ class FirestoreHouseRepository implements HouseRepository {
     required String userId,
     required String memberName,
     required String houseName,
+    required Currency currency,
   }) => _guard(() {
     final house = _db.collection('houses').doc();
     final code = newInviteCode();
     return _db.runTransaction((tx) async {
       await _requireNoHouse(tx, userId);
-      tx.set(house, {'name': houseName, 'inviteCode': code});
+      tx.set(house, {
+        'name': houseName,
+        'inviteCode': code,
+        'currency': currency.code,
+      });
       tx.set(_invite(code), {'houseId': house.id});
       _addMember(tx, house.id, userId, memberName, code);
     });
@@ -100,6 +107,9 @@ class FirestoreHouseRepository implements HouseRepository {
       if (user == null) return;
       final current = user['houseId'] as String;
       if (expectedHouseId != null && current != expectedHouseId) return;
+      tx.update(_house(current), {
+        'expenseMembers': FieldValue.arrayRemove([userId]),
+      });
       tx.delete(_members(current).doc(userId));
       tx.delete(_user(userId));
     }),

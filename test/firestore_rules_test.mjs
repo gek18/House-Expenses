@@ -38,7 +38,7 @@ const set = (path, data) => ({
 const remove = (path) => ({ delete: `${root}/${path}` });
 
 const create = (uid, house, code) => [
-  set(`houses/${house}`, { name: 'House', inviteCode: code }),
+  set(`houses/${house}`, { name: 'House', inviteCode: code, currency: 'TRY' }),
   set(`invites/${code}`, { houseId: house }),
   ...join(uid, house, code),
 ];
@@ -126,4 +126,63 @@ test('rejects anonymous writes, blank names and unexpected fields', async () => 
       set('houses/h1/members/max', { name: 'max', inviteCode: CODE, ...data }),
       set('users/max', { houseId: 'h1' })), 403);
   }
+});
+
+test('accepts the new Syrian pound for a new house', async () => {
+  const writes = create('syr', 'hs', 'SYRP2222');
+  writes[0].update.fields.currency.stringValue = 'SYP';
+  assert.equal(await commit('syr', ...writes), 200);
+});
+
+test('house currency must be supported and cannot be replaced', async () => {
+  const writes = create('lee', 'hx', 'MMMM7777');
+  writes[0].update.fields.currency.stringValue = 'XYZ';
+  assert.equal(await commit('lee', ...writes), 403);
+  writes[0].update.fields.currency.stringValue = 'KWD';
+  assert.equal(await commit('lee', ...writes), 200);
+  assert.equal(await commit('lee', set('houses/hx', {
+    name: 'House', inviteCode: 'MMMM7777', currency: 'USD',
+  })), 403);
+});
+
+const ids = values => ({ arrayValue: { values: values.map(stringValue => ({ stringValue })) } });
+const roster = (...people) => ({
+  update: { name: root + '/houses/h1', fields: { expenseMembers: ids(people) } },
+  updateMask: { fieldPaths: ['expenseMembers'] },
+});
+const billPath = 'houses/h1/expenses/meal';
+function bill(payerId, participants, amount = 1005) {
+  const write = set(billPath, { payerId, description: 'Lunch' });
+  Object.assign(write.update.fields, {
+    amount: { integerValue: String(amount) },
+    day: { timestampValue: '2025-01-02T00:00:00Z' },
+    participants: ids(participants),
+  });
+  return write;
+}
+
+test('only the recorder can change a bill, and only current members can be added', async () => {
+  assert.equal(await commit('mia', ...join('mia', 'h1', CODE)), 200);
+  assert.equal(await commit('ali', roster('eve')), 403);
+  assert.equal(await commit('ali', roster('ali')), 200);
+  assert.equal(await commit('ali', roster('ali','mia')), 200);
+  assert.equal(await commit('ali', bill('mia', ['ali'])), 403);
+  for (const people of [[], ['ali','ali'], ['eve']]) {
+    assert.equal(await commit('ali', bill('ali', people)), 403);
+  }
+  assert.equal(await commit('ali', bill('ali', ['mia'], 0)), 403);
+  assert.equal(await commit('ali', bill('ali', ['mia'])), 200);
+  assert.equal(await read('mia', billPath), 200);
+  assert.equal(await read('eve', billPath), 403);
+  assert.equal(await commit('mia', bill('mia', ['ali'])), 403);
+  assert.equal(await commit('mia', bill('ali', ['ali'])), 403);
+  assert.equal(await commit('mia', remove(billPath)), 403);
+  assert.equal(await commit('ali', bill('mia', ['mia'])), 403);
+  const leave = [remove('houses/h1/members/mia'), remove('users/mia')];
+  assert.equal(await commit('mia', ...leave), 403);
+  assert.equal(await commit('mia', roster('ali'), ...leave), 200);
+  assert.equal(await read('mia', billPath), 403);
+  assert.equal(await commit('ali', bill('ali', ['mia'], 2350)), 200);
+  assert.equal(await commit('ali', remove(billPath)), 200);
+  assert.equal(await commit('ali', bill('ali', ['mia'])), 403);
 });

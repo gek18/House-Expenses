@@ -37,12 +37,51 @@ service cloud.firestore {
     match /houses/{houseId} {
       allow get: if activeMember(houseId);
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['name', 'inviteCode'])
+        && request.resource.data.keys().hasOnly(['name', 'inviteCode', 'currency'])
+        && request.resource.data.currency in ['TRY','SYP','USD','EUR','JOD','SAR','AED','KWD','QAR','BHD','OMR']
         && isName(request.resource.data.name)
         && request.resource.data.inviteCode.matches('^[A-HJKMNP-Z2-9]{8}$')
         && getAfter(user()).data.houseId == houseId
         && existsAfter(member(houseId))
         && getAfter(/databases/$(database)/documents/invites/$(request.resource.data.inviteCode)).data.houseId == houseId;
+
+      // A verified subset of member IDs allows checking any split without
+      // a document read for every participant. Populate only on first use.
+      function validRosterChange() {
+        let before = resource.data.get('expenseMembers', []);
+        let after = request.resource.data.expenseMembers;
+        let added = after.removeAll(before);
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['expenseMembers'])
+          && after is list && after.size() == after.toSet().size()
+          && (after == before || (added.size() == 1 && added[0] is string && after.hasAll(before)
+            && added[0].matches('^[A-Za-z0-9_-]+$')
+            && existsAfter(/databases/$(database)/documents/houses/$(houseId)/members/$(added[0]))
+            && getAfter(/databases/$(database)/documents/users/$(added[0])).data.houseId == houseId)
+          || (after == before.removeAll([request.auth.uid]) && !existsAfter(member(houseId))));
+      }
+      allow update: if activeMember(houseId) && validRosterChange();
+
+      match /expenses/{expenseId} {
+        function validExpense(previous) {
+          let data = request.resource.data;
+          let people = data.participants;
+          return data.keys().hasOnly(['payerId','participants','amount','description','day'])
+            && data.payerId == request.auth.uid
+            && data.amount is int && data.amount > 0 && data.amount <= 999999999999999
+            && data.description is string && data.description.size() <= 100
+            && data.description.matches('.*\\S.*')
+            && data.day is timestamp && data.day == data.day.date()
+            && data.day >= timestamp.date(1900,1,1)
+            && data.day <= request.time + duration.value(14,'h')
+            && people is list && people.size() > 0 && people.toSet().size() == people.size()
+            && people.removeAll(previous).hasOnly(getAfter(house(houseId)).data.get('expenseMembers', []));
+        }
+        allow read: if activeMember(houseId);
+        allow create: if activeMember(houseId) && validExpense([]);
+        allow update: if activeMember(houseId) && resource.data.payerId == request.auth.uid
+          && validExpense(resource.data.participants);
+        allow delete: if activeMember(houseId) && resource.data.payerId == request.auth.uid;
+      }
 
       match /members/{uid} {
         allow read: if activeMember(houseId);
@@ -54,7 +93,8 @@ service cloud.firestore {
           && isName(request.resource.data.name)
           && request.resource.data.inviteCode == getAfter(house(houseId)).data.inviteCode;
         allow delete: if signedIn() && request.auth.uid == uid
-          && get(user()).data.houseId == houseId && !existsAfter(user());
+          && get(user()).data.houseId == houseId && !existsAfter(user())
+          && !(uid in getAfter(house(houseId)).data.get('expenseMembers', []));
       }
     }
 

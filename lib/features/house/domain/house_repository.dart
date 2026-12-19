@@ -1,3 +1,4 @@
+import '../../../core/currency.dart';
 import 'house.dart';
 
 /// Why a [HouseRepository] call failed. Every method throws only this.
@@ -20,6 +21,7 @@ abstract interface class HouseRepository {
     required String userId,
     required String memberName,
     required String houseName,
+    required Currency currency,
   });
 
   Future<void> joinHouse({
