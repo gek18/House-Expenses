@@ -23,29 +23,81 @@ void main() {
     expect(find.text('بيت جديد'), findsOneWidget);
   });
 
-  testWidgets('a new account is created from the same form', (tester) async {
-    final auth = FakeAuthService();
-    await pumpApp(tester, auth);
-    await tester.tap(find.text('ليس لديك حساب؟ أنشئ حساباً'));
-    await tester.pumpAndSettle();
-    await fillForm(tester);
-    await tester.tap(find.text('إنشاء حساب'));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'registration requires a matching password and opens house setup',
+    (tester) async {
+      final auth = FakeAuthService();
+      await pumpApp(tester, auth);
+      await tester.tap(find.text('ليس لديك حساب؟ أنشئ حساباً'));
+      await tester.pumpAndSettle();
+      expect(find.text('حساب جديد'), findsOneWidget);
+      await fillForm(tester);
+      await tester.enterText(find.byType(TextFormField).at(1), 'different');
+      await tester.ensureVisible(find.text('إنشاء حساب'));
+      await tester.tap(find.text('إنشاء حساب'));
+      await tester.pumpAndSettle();
+      expect(find.text('كلمتا السر غير متطابقتين'), findsOneWidget);
+      expect(auth.calls, isEmpty);
+      await tester.enterText(find.byType(TextFormField).at(1), 'secret1');
+      await tester.ensureVisible(find.text('إنشاء حساب'));
+      await tester.tap(find.text('إنشاء حساب'));
+      await tester.pumpAndSettle();
 
-    expect(auth.calls, ['create a@example.com secret1']);
-  });
+      expect(auth.calls, ['create a@example.com secret1']);
+      expect(find.text('بيت جديد'), findsOneWidget);
+    },
+  );
 
   testWidgets('invalid input never reaches the service', (tester) async {
     final auth = FakeAuthService();
     await pumpApp(tester, auth);
     await tester.tap(find.text('تسجيل الدخول'));
     await tester.pumpAndSettle();
+    expect(find.text('اكتب بريداً إلكترونياً صحيحاً'), findsOneWidget);
     await tester.tap(find.text('نسيت كلمة السر؟'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextFormField), findsOneWidget);
+    expect(find.text('اكتب بريداً إلكترونياً صحيحاً'), findsNothing);
+    expect(find.text('كلمة السر'), findsNothing);
+    await tester.tap(find.text('إرسال رابط الاستعادة'));
     await tester.pumpAndSettle();
 
     expect(auth.calls, isEmpty);
     expect(find.text('اكتب بريداً إلكترونياً صحيحاً'), findsOneWidget);
   });
+
+  testWidgets(
+    'reset preserves email, clears passwords, supports retry and back',
+    (tester) async {
+      final auth = FakeAuthService()..failure = AuthFailure.network;
+      await pumpApp(tester, auth);
+      await fillForm(tester);
+      await tester.tap(find.text('نسيت كلمة السر؟'));
+      await tester.pumpAndSettle();
+      expect(find.text('secret1'), findsNothing);
+      await tester.tap(find.text('إرسال رابط الاستعادة'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('لا يوجد اتصال'), findsOneWidget);
+      auth.failure = null;
+      await tester.tap(find.text('إرسال رابط الاستعادة'));
+      await tester.pumpAndSettle();
+      expect(auth.calls.last, 'reset a@example.com');
+      expect(find.text('تحقّق من بريدك'), findsOneWidget);
+      await tester.tap(find.text('تعديل البريد الإلكتروني'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TextFormField), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('تسجيل الدخول'), findsOneWidget);
+      expect(
+        tester
+            .widget<TextFormField>(find.byType(TextFormField).last)
+            .controller!
+            .text,
+        isEmpty,
+      );
+    },
+  );
 
   testWidgets('a failure is shown, a cancelled sign-in is not', (tester) async {
     final auth = FakeAuthService()..failure = AuthFailure.network;

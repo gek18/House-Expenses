@@ -1,12 +1,12 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/midnight.dart';
-
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-import 'auth_view_model.dart';
 import 'auth_error_text.dart';
+import 'auth_view_model.dart';
+
+enum _Step { login, register, recover, sent }
 
 class SignInScreen extends ConsumerStatefulWidget {
   const SignInScreen({super.key});
@@ -16,165 +16,56 @@ class SignInScreen extends ConsumerStatefulWidget {
 }
 
 class _SignInScreenState extends ConsumerState<SignInScreen> {
-  final _form = GlobalKey<FormState>();
-  final _emailField = GlobalKey<FormFieldState<String>>();
   final _email = TextEditingController();
-  final _password = TextEditingController();
-  bool _creating = false;
-  bool _hidePassword = true;
+  var _step = _Step.login;
 
   @override
   void dispose() {
     _email.dispose();
-    _password.dispose();
     super.dispose();
   }
 
-  Future<void> _submit() async {
-    if (!_form.currentState!.validate()) return;
-    await ref
-        .read(authViewModelProvider.notifier)
-        .submitEmail(_email.text, _password.text, creating: _creating);
-  }
-
-  Future<void> _resetPassword() async {
-    if (!_emailField.currentState!.validate()) return;
-    final sent = await ref
-        .read(authViewModelProvider.notifier)
-        .resetPassword(_email.text);
-    if (!sent || !mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('إذا كان البريد مسجّلاً، ستصلك رسالة لتغيير كلمة السر.'),
-      ),
-    );
+  void _open(_Step step) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    ref.invalidate(authViewModelProvider);
+    setState(() => _step = step);
   }
 
   @override
   Widget build(BuildContext context) {
-    final action = ref.watch(authViewModelProvider);
-    final controller = ref.read(authViewModelProvider.notifier);
-    final busy = action.isLoading;
-
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              // Keeps the form readable on an iPad.
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Form(
-                key: _form,
-                child: AutofillGroup(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 12,
-                    children: [
-                      const Center(child: HouseMark(size: 52)),
-                      Text(
-                        'مصاريف البيت',
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.headlineMedium,
-                      ),
-                      TextFormField(
-                        key: _emailField,
-                        controller: _email,
-                        enabled: !busy,
-                        textDirection: TextDirection.ltr,
-                        keyboardType: TextInputType.emailAddress,
-                        textInputAction: TextInputAction.next,
-                        autocorrect: false,
-                        autofillHints: const [AutofillHints.email],
-                        decoration: const InputDecoration(
-                          prefixIcon: Icon(Icons.mail_outline),
-                          labelText: 'البريد الإلكتروني',
-                          border: OutlineInputBorder(),
-                        ),
-                        validator: (value) =>
-                            RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
-                                .hasMatch(value!.trim())
-                            ? null
-                            : 'اكتب بريداً إلكترونياً صحيحاً',
-                      ),
-                      TextFormField(
-                        controller: _password,
-                        enabled: !busy,
-                        textDirection: TextDirection.ltr,
-                        obscureText: _hidePassword,
-                        textInputAction: TextInputAction.done,
-                        onFieldSubmitted: (_) => _submit(),
-                        autofillHints: [
-                          _creating
-                              ? AutofillHints.newPassword
-                              : AutofillHints.password,
-                        ],
-                        decoration: InputDecoration(
-                          prefixIcon: const Icon(Icons.lock_outline),
-                          labelText: 'كلمة السر',
-                          border: const OutlineInputBorder(),
-                          suffixIcon: IconButton(
-                            tooltip: _hidePassword
-                                ? 'إظهار كلمة السر'
-                                : 'إخفاء كلمة السر',
-                            icon: Icon(
-                              _hidePassword
-                                  ? Icons.visibility
-                                  : Icons.visibility_off,
-                            ),
-                            onPressed: () =>
-                                setState(() => _hidePassword = !_hidePassword),
-                          ),
-                        ),
-                        validator: (value) => switch (value!.length) {
-                          0 => 'اكتب كلمة السر',
-                          < 6 when _creating => '6 أحرف على الأقل',
-                          _ => null,
-                        },
-                      ),
-                      if (action.hasError) AuthErrorText(action.error!),
-                      FilledButton(
-                        onPressed: busy ? null : _submit,
-                        child: Text(_creating ? 'إنشاء حساب' : 'تسجيل الدخول'),
-                      ),
-                      if (busy)
-                        const LinearProgressIndicator(
-                          semanticsLabel: 'جارٍ التنفيذ',
-                        ),
-                      if (!_creating)
-                        TextButton(
-                          onPressed: busy ? null : _resetPassword,
-                          child: const Text('نسيت كلمة السر؟'),
-                        ),
-                      TextButton(
-                        onPressed: busy
-                            ? null
-                            : () => setState(() => _creating = !_creating),
-                        child: Text(
-                          _creating
-                              ? 'لديك حساب؟ سجّل الدخول'
-                              : 'ليس لديك حساب؟ أنشئ حساباً',
-                        ),
-                      ),
-                      const Divider(),
-                      OutlinedButton(
-                        onPressed: busy ? null : controller.signInWithGoogle,
-                        child: const Text('المتابعة بحساب Google'),
-                      ),
-                      // Apple on Android needs a separate Apple Services ID.
-                      if (defaultTargetPlatform == TargetPlatform.iOS)
-                        FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: Colors.black,
-                            foregroundColor: Colors.white,
-                          ),
-                          onPressed: busy ? null : controller.signInWithApple,
-                          icon: const Icon(Icons.apple),
-                          label: const Text('المتابعة بحساب Apple'),
-                        ),
-                    ],
-                  ),
+    final busy = ref.watch(authViewModelProvider.select((s) => s.isLoading));
+    final login = _step == _Step.login;
+    void back() => _open(_Step.login);
+    return PopScope(
+      canPop: login,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped && !busy && !login) back();
+      },
+      child: Scaffold(
+        appBar: login
+            ? null
+            : AppBar(
+                leading: IconButton(
+                  tooltip: 'العودة لتسجيل الدخول',
+                  icon: const BackButtonIcon(),
+                  onPressed: busy ? null : back,
                 ),
+                title: const Text('مصاريف البيت'),
+              ),
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              key: ValueKey(_step),
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: _step == _Step.sent
+                    ? _ResetConfirmation(
+                        email: _email.text.trim(),
+                        back: back,
+                        edit: () => _open(_Step.recover),
+                      )
+                    : _AuthForm(step: _step, email: _email, open: _open),
               ),
             ),
           ),
@@ -182,4 +73,292 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       ),
     );
   }
+}
+
+class _AuthForm extends ConsumerStatefulWidget {
+  const _AuthForm({
+    required this.step,
+    required this.email,
+    required this.open,
+  });
+  final _Step step;
+  final TextEditingController email;
+  final ValueChanged<_Step> open;
+
+  @override
+  ConsumerState<_AuthForm> createState() => _AuthFormState();
+}
+
+class _AuthFormState extends ConsumerState<_AuthForm> {
+  final _form = GlobalKey<FormState>();
+  final _password = TextEditingController();
+  bool get creating => widget.step == _Step.register;
+  bool get recovering => widget.step == _Step.recover;
+
+  @override
+  void dispose() {
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (ref.read(authViewModelProvider).isLoading ||
+        !_form.currentState!.validate()) {
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    final model = ref.read(authViewModelProvider.notifier);
+    if (recovering) {
+      final sent = await model.resetPassword(widget.email.text);
+      if (mounted && sent) widget.open(_Step.sent);
+    } else {
+      await model.submitEmail(
+        widget.email.text,
+        _password.text,
+        creating: creating,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final action = ref.watch(authViewModelProvider);
+    final controller = ref.read(authViewModelProvider.notifier);
+    final busy = action.isLoading;
+    final login = widget.step == _Step.login;
+    final (title, subtitle, button) = switch (widget.step) {
+      _Step.register => (
+        'حساب جديد',
+        'أنشئ حسابك لتبدأ بمشاركة مصاريف البيت.',
+        'إنشاء حساب',
+      ),
+      _Step.recover => (
+        'استعادة كلمة السر',
+        'أدخل بريد حسابك لنرسل لك رابطاً لاختيار كلمة سر جديدة.',
+        'إرسال رابط الاستعادة',
+      ),
+      _Step.login => ('مصاريف البيت', '', 'تسجيل الدخول'),
+      _Step.sent => throw StateError('Confirmation has no form'),
+    };
+    return Form(
+      key: _form,
+      child: AutofillGroup(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 12,
+          children: [
+            if (login)
+              const Center(child: HouseMark(size: 52))
+            else
+              Icon(
+                creating
+                    ? Icons.person_add_alt_1_outlined
+                    : Icons.lock_reset_outlined,
+                color: Midnight.accent,
+                size: 52,
+              ),
+            Semantics(
+              header: true,
+              child: Text(
+                title,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.headlineMedium,
+              ),
+            ),
+            if (!login)
+              Text(
+                subtitle,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Midnight.muted),
+              ),
+            TextFormField(
+              controller: widget.email,
+              enabled: !busy,
+              textDirection: TextDirection.ltr,
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: recovering
+                  ? TextInputAction.done
+                  : TextInputAction.next,
+              onFieldSubmitted: recovering ? (_) => _submit() : null,
+              autocorrect: false,
+              autofillHints: const [AutofillHints.email],
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.mail_outline),
+                labelText: 'البريد الإلكتروني',
+              ),
+              validator: (value) =>
+                  RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(value!.trim())
+                  ? null
+                  : 'اكتب بريداً إلكترونياً صحيحاً',
+            ),
+            if (!recovering)
+              _PasswordField(
+                controller: _password,
+                creating: creating,
+                busy: busy,
+                submit: _submit,
+              ),
+            if (creating)
+              _PasswordField(
+                creating: true,
+                busy: busy,
+                submit: _submit,
+                match: _password,
+              ),
+            if (action.hasError) AuthErrorText(action.error!),
+            FilledButton(
+              onPressed: busy ? null : _submit,
+              child: Text(
+                busy
+                    ? (recovering
+                          ? 'جارٍ الإرسال…'
+                          : creating
+                          ? 'جارٍ إنشاء الحساب…'
+                          : 'جارٍ تسجيل الدخول…')
+                    : button,
+              ),
+            ),
+            if (busy)
+              const LinearProgressIndicator(semanticsLabel: 'جارٍ التنفيذ'),
+            if (login) ...[
+              TextButton(
+                onPressed: busy ? null : () => widget.open(_Step.recover),
+                child: const Text('نسيت كلمة السر؟'),
+              ),
+              TextButton(
+                onPressed: busy ? null : () => widget.open(_Step.register),
+                child: const Text('ليس لديك حساب؟ أنشئ حساباً'),
+              ),
+            ] else
+              TextButton(
+                onPressed: busy ? null : () => widget.open(_Step.login),
+                child: Text(
+                  creating
+                      ? 'لديك حساب؟ سجّل الدخول'
+                      : 'العودة إلى تسجيل الدخول',
+                ),
+              ),
+            if (!recovering) ...[
+              const Divider(),
+              OutlinedButton(
+                onPressed: busy ? null : controller.signInWithGoogle,
+                child: const Text('المتابعة بحساب Google'),
+              ),
+              if (defaultTargetPlatform == TargetPlatform.iOS)
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.black,
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: busy ? null : controller.signInWithApple,
+                  icon: const Icon(Icons.apple),
+                  label: const Text('المتابعة بحساب Apple'),
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PasswordField extends StatefulWidget {
+  const _PasswordField({
+    required this.creating,
+    required this.busy,
+    required this.submit,
+    this.controller,
+    this.match,
+  });
+  final bool creating, busy;
+  final VoidCallback submit;
+  final TextEditingController? controller, match;
+  @override
+  State<_PasswordField> createState() => _PasswordFieldState();
+}
+
+class _PasswordFieldState extends State<_PasswordField> {
+  bool hidden = true;
+  @override
+  Widget build(BuildContext context) {
+    final confirm = widget.match != null;
+    final next = widget.creating && !confirm;
+    return TextFormField(
+      controller: widget.controller,
+      enabled: !widget.busy,
+      textDirection: TextDirection.ltr,
+      obscureText: hidden,
+      textInputAction: next ? TextInputAction.next : TextInputAction.done,
+      onFieldSubmitted: next ? null : (_) => widget.submit(),
+      autofillHints: [
+        widget.creating ? AutofillHints.newPassword : AutofillHints.password,
+      ],
+      decoration: InputDecoration(
+        prefixIcon: const Icon(Icons.lock_outline),
+        labelText: confirm ? 'تأكيد كلمة السر' : 'كلمة السر',
+        helperText: next ? '6 أحرف على الأقل' : null,
+        suffixIcon: IconButton(
+          tooltip: hidden ? 'إظهار كلمة السر' : 'إخفاء كلمة السر',
+          icon: Icon(hidden ? Icons.visibility : Icons.visibility_off),
+          onPressed: () => setState(() => hidden = !hidden),
+        ),
+      ),
+      validator: (value) {
+        if (value == null || value.isEmpty) {
+          return confirm ? 'أكّد كلمة السر' : 'اكتب كلمة السر';
+        }
+        if (confirm && value != widget.match!.text) {
+          return 'كلمتا السر غير متطابقتين';
+        }
+        if (widget.creating && value.length < 6) return '6 أحرف على الأقل';
+        return null;
+      },
+    );
+  }
+}
+
+class _ResetConfirmation extends StatelessWidget {
+  const _ResetConfirmation({
+    required this.email,
+    required this.back,
+    required this.edit,
+  });
+  final String email;
+  final VoidCallback back, edit;
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 16,
+    children: [
+      const Icon(
+        Icons.mark_email_read_outlined,
+        size: 58,
+        color: Midnight.accent,
+      ),
+      Semantics(
+        liveRegion: true,
+        header: true,
+        child: Text(
+          'تحقّق من بريدك',
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.headlineMedium,
+        ),
+      ),
+      Text(
+        email,
+        textDirection: TextDirection.ltr,
+        textAlign: TextAlign.center,
+      ),
+      const Text(
+        'إذا كان هذا البريد مسجّلاً، ستصلك رسالة برابط تغيير كلمة السر. تفقّد مجلد الرسائل غير المرغوب فيها أيضاً.',
+        textAlign: TextAlign.center,
+        style: TextStyle(color: Midnight.muted),
+      ),
+      FilledButton(
+        onPressed: back,
+        child: const Text('العودة إلى تسجيل الدخول'),
+      ),
+      TextButton(onPressed: edit, child: const Text('تعديل البريد الإلكتروني')),
+    ],
+  );
 }

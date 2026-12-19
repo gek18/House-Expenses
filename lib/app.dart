@@ -10,26 +10,33 @@ import 'features/house/presentation/house_gate.dart';
 import 'features/house/presentation/house_screen.dart';
 
 /// The only place that knows more than one feature.
-class HouseExpensesApp extends ConsumerWidget {
+class HouseExpensesApp extends StatelessWidget {
   const HouseExpensesApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => MaterialApp(
+  Widget build(BuildContext context) => MaterialApp(
     title: 'مصاريف البيت',
-    debugShowCheckedModeBanner:false,
-    theme:midnightTheme,
+    debugShowCheckedModeBanner: false,
+    theme: midnightTheme,
     locale: const Locale('ar'),
     supportedLocales: const [Locale('ar')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
-    home: switch (ref.watch(userProvider)) {
-      AsyncData(value: null) => const SignInScreen(),
-      AsyncData(value: final user?) => _SignedInHome(userId: user.id),
-      AsyncError() => const Scaffold(
-        body: Center(child: Text('حدث خطأ. أعد فتح التطبيق.')),
-      ),
-      _ => const Scaffold(body: Center(child: CircularProgressIndicator())),
-    },
+    home: const _SessionGate(),
   );
+}
+
+class _SessionGate extends ConsumerWidget {
+  const _SessionGate();
+  @override
+  Widget build(BuildContext context, WidgetRef ref) =>
+      switch (ref.watch(userProvider)) {
+        AsyncData(value: null) => const SignInScreen(),
+        AsyncData(value: final user?) => _SignedInHome(userId: user.id),
+        AsyncError() => const Scaffold(
+          body: Center(child: Text('حدث خطأ. أعد فتح التطبيق.')),
+        ),
+        _ => const Scaffold(body: Center(child: HouseMark(size: 52))),
+      };
 }
 
 class _SignedInHome extends StatelessWidget {

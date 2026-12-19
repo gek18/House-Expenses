@@ -285,6 +285,12 @@ class VillaArt extends StatelessWidget {
       ),
       child: Image.asset(
         'assets/villa.png',
+        cacheWidth:
+            (MediaQuery.sizeOf(context).width.clamp(0, 680) *
+                    .59 *
+                    MediaQuery.devicePixelRatioOf(context))
+                .ceil()
+                .clamp(1, 1402),
         fit: BoxFit.cover,
         alignment: Alignment.centerLeft,
         excludeFromSemantics: true,

@@ -76,7 +76,9 @@ void main() {
 
     Future<void> register(String email) async {
       await tap(find.text('ليس لديك حساب؟ أنشئ حساباً'));
-      await credentials(email, password);
+      await type(find.byType(TextFormField).first, email);
+      await type(find.byType(TextFormField).at(1), password);
+      await type(find.byType(TextFormField).last, password);
       await tap(find.text('إنشاء حساب'));
       await waitFor(find.text('بيت جديد'));
     }
