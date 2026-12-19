@@ -22,9 +22,15 @@ class MemberStatement {
              ),
        ]);
 
+  MemberStatement.fromLines(this.memberId, Iterable<StatementLine> entries)
+    : lines = List.unmodifiable(entries);
+
   final String memberId;
   final List<StatementLine> lines;
 
+  late final int paid = lines.fold<int>(0, (sum, line) => sum + line.paid);
+  late final int share = lines.fold<int>(0, (sum, line) => sum + line.share);
+
   /// Positive: the others owe this person. Negative: this person owes.
-  int get balance => lines.fold(0, (sum, line) => sum + line.paid - line.share);
+  int get balance => paid - share;
 }

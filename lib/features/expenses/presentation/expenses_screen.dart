@@ -6,6 +6,7 @@ import '../domain/expense.dart';
 import '../domain/money.dart';
 import 'expenses_view_model.dart';
 import 'expense_form.dart';
+import 'monthly_accounts_view.dart';
 
 class ExpensesScreen extends ConsumerStatefulWidget {
   const ExpensesScreen({
@@ -31,6 +32,7 @@ class ExpensesScreen extends ConsumerStatefulWidget {
 }
 
 class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
+  bool _accounts = false;
   ExpenseScope get scope => (houseId: widget.houseId, userId: widget.payerId);
 
   void _open([Expense? original]) {
@@ -100,13 +102,15 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: !busy && widget.members.containsKey(widget.payerId)
-            ? () => _open()
-            : null,
-        icon: const Icon(Icons.add),
-        label: const Text('إضافة مصروف'),
-      ),
+      floatingActionButton: _accounts
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: !busy && widget.members.containsKey(widget.payerId)
+                  ? () => _open()
+                  : null,
+              icon: const Icon(Icons.add),
+              label: const Text('إضافة مصروف'),
+            ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -133,65 +137,95 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                     ),
                   ],
                 ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  child: SegmentedButton<bool>(
+                    showSelectedIcon: false,
+                    expandedInsets: EdgeInsets.zero,
+                    segments: const [
+                      ButtonSegment(value: false, label: Text('المصاريف')),
+                      ButtonSegment(value: true, label: Text('الحسابات')),
+                    ],
+                    selected: {_accounts},
+                    onSelectionChanged: (value) =>
+                        setState(() => _accounts = value.single),
+                  ),
+                ),
                 Expanded(
-                  child: ref
-                      .watch(provider)
-                      .when(
-                        loading: () =>
-                            const Center(child: CircularProgressIndicator()),
-                        error: (_, _) => Center(
-                          child: TextButton(
-                            onPressed: () => ref.invalidate(provider),
-                            child: const Text(
-                              'تعذر تحميل المصاريف. حاول مجدداً',
-                            ),
-                          ),
-                        ),
-                        data: (items) => items.isEmpty
-                            ? const Center(child: Text('لا توجد مصاريف بعد'))
-                            : ListView.builder(
-                                padding: const EdgeInsets.only(bottom: 96),
-                                itemCount: items.length,
-                                itemBuilder: (_, i) {
-                                  final e = items[i];
-                                  final mine = actions.owns(e);
-                                  final name = mine
-                                      ? 'أنت'
-                                      : widget.members[e.payerId] ??
-                                            'ساكن سابق';
-                                  return ListTile(
-                                    title: Text(e.description),
-                                    subtitle: Text(
-                                      '$name · ${local.formatMediumDate(e.date)}\n${decimalAmount(e.amount, widget.currency)} ${widget.currency.symbol}',
-                                    ),
-                                    isThreeLine: true,
-                                    trailing: mine
-                                        ? PopupMenuButton<String>(
-                                            enabled: !busy,
-                                            tooltip: 'خيارات المصروف',
-                                            onSelected: (choice) {
-                                              if (choice == 'delete') {
-                                                _delete(e);
-                                              } else {
-                                                _open(e);
-                                              }
-                                            },
-                                            itemBuilder: (_) => const [
-                                              PopupMenuItem(
-                                                value: 'edit',
-                                                child: Text('تعديل المصروف'),
-                                              ),
-                                              PopupMenuItem(
-                                                value: 'delete',
-                                                child: Text('حذف المصروف'),
-                                              ),
-                                            ],
-                                          )
-                                        : null,
-                                  );
-                                },
+                  child: _accounts
+                      ? MonthlyAccountsView(
+                          key: ValueKey(month),
+                          scope: scope,
+                          members: widget.members,
+                          currency: widget.currency,
+                        )
+                      : ref
+                            .watch(provider)
+                            .when(
+                              loading: () => const Center(
+                                child: CircularProgressIndicator(),
                               ),
-                      ),
+                              error: (_, _) => Center(
+                                child: TextButton(
+                                  onPressed: () => ref.invalidate(provider),
+                                  child: const Text(
+                                    'تعذر تحميل المصاريف. حاول مجدداً',
+                                  ),
+                                ),
+                              ),
+                              data: (items) => items.isEmpty
+                                  ? const Center(
+                                      child: Text('لا توجد مصاريف بعد'),
+                                    )
+                                  : ListView.builder(
+                                      padding: const EdgeInsets.only(
+                                        bottom: 96,
+                                      ),
+                                      itemCount: items.length,
+                                      itemBuilder: (_, i) {
+                                        final e = items[i];
+                                        final mine = actions.owns(e);
+                                        final name = mine
+                                            ? 'أنت'
+                                            : widget.members[e.payerId] ??
+                                                  'ساكن سابق';
+                                        return ListTile(
+                                          title: Text(e.description),
+                                          subtitle: Text(
+                                            '$name · ${local.formatMediumDate(e.date)}\n${decimalAmount(e.amount, widget.currency)} ${widget.currency.symbol}',
+                                          ),
+                                          isThreeLine: true,
+                                          trailing: mine
+                                              ? PopupMenuButton<String>(
+                                                  enabled: !busy,
+                                                  tooltip: 'خيارات المصروف',
+                                                  onSelected: (choice) {
+                                                    if (choice == 'delete') {
+                                                      _delete(e);
+                                                    } else {
+                                                      _open(e);
+                                                    }
+                                                  },
+                                                  itemBuilder: (_) => const [
+                                                    PopupMenuItem(
+                                                      value: 'edit',
+                                                      child: Text(
+                                                        'تعديل المصروف',
+                                                      ),
+                                                    ),
+                                                    PopupMenuItem(
+                                                      value: 'delete',
+                                                      child: Text(
+                                                        'حذف المصروف',
+                                                      ),
+                                                    ),
+                                                  ],
+                                                )
+                                              : null,
+                                        );
+                                      },
+                                    ),
+                            ),
                 ),
               ],
             ),
