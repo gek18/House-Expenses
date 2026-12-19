@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/midnight.dart';
+
 import '../../../core/currency.dart';
 import 'currency_picker.dart';
 import '../domain/invite_code.dart';
@@ -71,7 +73,7 @@ class _HouseSetupScreenState extends ConsumerState<HouseSetupScreen> {
         actions: [
           IconButton(
             tooltip: 'حسابي',
-            icon: const Icon(Icons.account_circle),
+            icon: const Icon(Icons.account_circle_outlined),
             onPressed: widget.onOpenAccount,
           ),
         ],
@@ -87,9 +89,12 @@ class _HouseSetupScreenState extends ConsumerState<HouseSetupScreen> {
                 key: _form,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 16,
+                  spacing: 12,
                   children: [
+                    const Center(child: HouseMark(size: 42)),
                     SegmentedButton<bool>(
+                      expandedInsets: EdgeInsets.zero,
+                      showSelectedIcon: false,
                       segments: const [
                         ButtonSegment(value: false, label: Text('بيت جديد')),
                         ButtonSegment(value: true, label: Text('عندي رمز')),
@@ -108,6 +113,7 @@ class _HouseSetupScreenState extends ConsumerState<HouseSetupScreen> {
                       textInputAction: TextInputAction.next,
                       autofillHints: const [AutofillHints.givenName],
                       decoration: const InputDecoration(
+                        prefixIcon: Icon(Icons.person_outline),
                         labelText: 'اسمك',
                         helperText: 'يظهر لسكان البيت فقط',
                         border: OutlineInputBorder(),
@@ -125,6 +131,7 @@ class _HouseSetupScreenState extends ConsumerState<HouseSetupScreen> {
                         textInputAction: TextInputAction.done,
                         onFieldSubmitted: (_) => _submit(),
                         decoration: const InputDecoration(
+                          prefixIcon: Icon(Icons.key_outlined),
                           labelText: 'رمز البيت',
                           helperText: 'اطلبه من أحد سكان البيت',
                           border: OutlineInputBorder(),
@@ -142,6 +149,7 @@ class _HouseSetupScreenState extends ConsumerState<HouseSetupScreen> {
                         textInputAction: TextInputAction.done,
                         onFieldSubmitted: (_) => _submit(),
                         decoration: const InputDecoration(
+                          prefixIcon: Icon(Icons.home_outlined),
                           labelText: 'اسم البيت',
                           border: OutlineInputBorder(),
                         ),

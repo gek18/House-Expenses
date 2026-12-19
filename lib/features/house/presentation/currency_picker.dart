@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/midnight.dart';
+
 import '../../../core/currency.dart';
 
 class CurrencyPicker extends StatefulWidget {
@@ -46,6 +48,10 @@ class _CurrencyPickerState extends State<CurrencyPicker> {
                         for (final c in matches)
                           ListTile(
                             selected: c == widget.selected,
+                            selectedTileColor: context.ink.tile,
+                            shape: const RoundedRectangleBorder(
+                              borderRadius: Midnight.small,
+                            ),
                             leading: Text(
                               c.symbol,
                               style: Theme.of(context).textTheme.titleLarge,

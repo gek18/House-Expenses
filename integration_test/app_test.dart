@@ -20,12 +20,22 @@ void main() {
       options: DefaultFirebaseOptions.currentPlatform,
     );
     // Before anything else, so nothing reaches the live project.
-    await FirebaseAuth.instance.useAuthEmulator('localhost', 9099);
-    FirebaseFirestore.instance.useFirestoreEmulator('localhost', 8180);
+    // With adb reverse on a physical phone, pass --dart-define=USB_TEST=true.
+    const usb = bool.fromEnvironment('USB_TEST');
+    await FirebaseAuth.instance.useAuthEmulator(
+      '127.0.0.1',
+      9099,
+      automaticHostMapping: !usb,
+    );
+    FirebaseFirestore.instance.useFirestoreEmulator(
+      '127.0.0.1',
+      8180,
+      automaticHostMapping: !usb,
+    );
     await FirebaseAuth.instance.signOut();
   });
 
-  testWidgets('two housemates share a house, then one deletes their account', (
+  testWidgets('two housemates share expenses, check balances and leave', (
     tester,
   ) async {
     Future<void> waitFor(Finder finder) async {
@@ -83,6 +93,9 @@ void main() {
     await register('wisam@example.com');
     await type(find.byKey(const Key('memberName')), 'وسام');
     await type(find.byKey(const Key('houseName')), 'بيت الطلاب');
+    await tap(find.byKey(const Key('currency')));
+    await type(find.byType(TextField).last, 'kwd');
+    await tap(find.text('KWD'));
     await tap(find.text('إنشاء البيت'));
     await tap(find.byTooltip('السكان ورمز الدعوة'));
     await waitFor(find.text('وسام (أنت)'));
@@ -109,6 +122,56 @@ void main() {
     await waitFor(find.text('وسام'));
     await tap(find.byType(BackButton));
 
+    // Ahmad pays for both residents, then corrects the amount.
+    await tap(find.byTooltip('إضافة مصروف'));
+    final fields = find.byType(TextFormField);
+    await type(fields.first, '١٢٫٥٠٠');
+    await type(fields.last, 'فاتورة الكهرباء');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump(const Duration(milliseconds: 800));
+    await tester.drag(find.byType(ListView).first, const Offset(0, -240));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tap(find.text('معاينة التقسيم'));
+    await waitFor(find.text('يرجع لك 6.250 د.ك'));
+    await tap(find.text('حفظ المصروف'));
+    await waitFor(find.text('فاتورة الكهرباء'));
+    await waitFor(find.text('6.250 د.ك'));
+    await tap(find.text('عرض الكل'));
+    await tap(find.byTooltip('خيارات المصروف'));
+    await tap(find.text('تعديل المصروف'));
+    await type(fields.first, '20');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump(const Duration(milliseconds: 800));
+    await tester.drag(find.byType(ListView).first, const Offset(0, -240));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tap(find.text('معاينة التقسيم'));
+    await tap(find.text('حفظ المصروف'));
+    await waitFor(find.text('20 د.ك'));
+    await tap(find.text('الحسابات'));
+    await waitFor(find.text('لك 10.000 د.ك'));
+    await waitFor(find.text('دفع أحمد (أنت) عن وسام'));
+    await tester.drag(find.byType(ListView).first, const Offset(0, -280));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tap(find.text('وسام'));
+    await waitFor(find.text('فاتورة الكهرباء'));
+    await tap(find.byTooltip('الشهر السابق'));
+    await waitFor(find.text('لا توجد مصاريف لهذا الشهر'));
+    await tap(find.byTooltip('الشهر التالي'));
+    await waitFor(find.text('لك 10.000 د.ك'));
+    await tap(find.text('الرئيسية'));
+    await signOut();
+    await credentials('wisam@example.com', password);
+    await tap(find.text('تسجيل الدخول'));
+    await waitFor(find.text('فاتورة الكهرباء'));
+    expect(find.byTooltip('خيارات المصروف'), findsNothing);
+    await waitFor(find.text('عليك'));
+    await signOut();
+    await credentials('ahmad@example.com', password);
+    await tap(find.text('تسجيل الدخول'));
+    await tap(find.byTooltip('خيارات المصروف'));
+    await tap(find.text('حذف المصروف'));
+    await tap(find.text('حذف'));
+    await waitFor(find.text('لا توجد مصاريف بعد'));
     // Ahmad deletes the account: a wrong password must not do it.
     await tap(find.byTooltip('حسابي'));
     await tap(find.text('حذف الحساب'));

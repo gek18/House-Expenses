@@ -1,4 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+
+import '../../../core/midnight.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../domain/auth_service.dart';
@@ -80,6 +83,7 @@ class AccountScreen extends ConsumerWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 600),
             child: ListView(
+              padding: const EdgeInsets.all(18),
               children: [
                 if (action.isLoading)
                   const LinearProgressIndicator(semanticsLabel: 'جارٍ التنفيذ'),
@@ -88,11 +92,34 @@ class AccountScreen extends ConsumerWidget {
                     padding: const EdgeInsets.all(16),
                     child: AuthErrorText(action.error!),
                   ),
-                if (user?.email case final email?)
-                  ListTile(
-                    leading: const Icon(Icons.person),
-                    title: Text(email),
+                if (user != null) ...[
+                  Panel(
+                    child: Column(
+                      children: [
+                        const CircleAvatar(
+                          radius: 31,
+                          backgroundColor: Midnight.accent,
+                          foregroundColor: Midnight.background,
+                          child: Icon(Icons.person_outline, size: 36),
+                        ),
+                        const SizedBox(height: 12),
+                        if (user.email case final email?)
+                          Text(
+                            email,
+                            textDirection: TextDirection.ltr,
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                        Text(switch (user.method) {
+                          SignInMethod.google => 'Google',
+                          SignInMethod.apple => 'Apple',
+                          SignInMethod.email => 'البريد الإلكتروني',
+                        }, style: const TextStyle(color: Midnight.muted)),
+                      ],
+                    ),
                   ),
+                  const SizedBox(height: 16),
+                ],
                 ListTile(
                   enabled: !busy,
                   leading: const Icon(Icons.logout),
@@ -102,7 +129,7 @@ class AccountScreen extends ConsumerWidget {
                 ),
                 ListTile(
                   enabled: !busy,
-                  leading: const Icon(Icons.delete_forever),
+                  leading: const Icon(Icons.delete_outline),
                   textColor: Theme.of(context).colorScheme.error,
                   iconColor: Theme.of(context).colorScheme.error,
                   title: const Text('حذف الحساب'),

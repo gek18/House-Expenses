@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/midnight.dart';
+
 import '../../../core/currency.dart';
 import '../domain/member_statement.dart';
 import '../domain/money.dart';
@@ -51,8 +53,8 @@ class MonthlyAccountsView extends ConsumerWidget {
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
           children: [
-            Card(
-              color: theme.colorScheme.primaryContainer,
+            Panel(
+              padding: EdgeInsets.zero,
               child: Padding(
                 padding: const EdgeInsets.all(18),
                 child: Column(
@@ -75,7 +77,9 @@ class MonthlyAccountsView extends ConsumerWidget {
                       ),
                       Text(
                         _balance(me.balance, mine: true),
-                        style: theme.textTheme.titleLarge,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          color: Midnight.accent,
+                        ),
                       ),
                       Text(
                         'دفعت ${_money(me.paid)}  ·  حصتك ${_money(me.share)}',
@@ -96,6 +100,7 @@ class MonthlyAccountsView extends ConsumerWidget {
               for (final item in accounts.directPayments)
                 Card(
                   child: ListTile(
+                    leading: const Icon(Icons.people_outline),
                     title: Text(
                       'دفع ${model.name(item.payer)} عن ${model.name(item.participant)}',
                     ),
@@ -125,6 +130,11 @@ class MonthlyAccountsView extends ConsumerWidget {
     final id = statement.memberId;
     return ExpansionTile(
       key: ValueKey(id),
+      leading: CircleAvatar(
+        backgroundColor: context.ink.tile,
+        foregroundColor: Midnight.white,
+        child: Text(model.name(id).characters.first),
+      ),
       title: Text(model.name(id)),
       subtitle: Text(_balance(statement.balance, mine: id == scope.userId)),
       childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),

@@ -2,6 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/midnight.dart';
+
 import '../domain/house.dart';
 import 'house_view_model.dart';
 import 'house_error_text.dart';
@@ -62,6 +64,7 @@ class HouseScreen extends ConsumerWidget {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 600),
                   child: ListView(
+                    padding: const EdgeInsets.all(16),
                     children: [
                       if (action.isLoading)
                         const LinearProgressIndicator(
@@ -72,23 +75,61 @@ class HouseScreen extends ConsumerWidget {
                           padding: const EdgeInsets.all(16),
                           child: HouseErrorText(action.error!),
                         ),
-                      ListTile(
-                        leading: const Icon(Icons.key),
-                        title: const Text('رمز الدعوة'),
-                        subtitle: Text(
-                          house.inviteCode,
-                          style: Theme.of(context).textTheme.headlineSmall,
-                        ),
-                        trailing: IconButton(
-                          tooltip: 'نسخ الرمز',
-                          icon: const Icon(Icons.copy),
-                          onPressed: () => _copyCode(context, house.inviteCode),
+                      Panel(
+                        child: Column(
+                          children: [
+                            const HouseMark(size: 42),
+                            const SizedBox(height: 10),
+                            const Text(
+                              'رمز الدعوة',
+                              style: TextStyle(color: Midnight.muted),
+                            ),
+                            Wrap(
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              alignment: WrapAlignment.center,
+                              children: [
+                                Text(
+                                  house.inviteCode,
+                                  textDirection: TextDirection.ltr,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .headlineSmall
+                                      ?.copyWith(letterSpacing: 2),
+                                ),
+                                IconButton(
+                                  tooltip: 'نسخ الرمز',
+                                  color: Midnight.accent,
+                                  icon: const Icon(Icons.copy),
+                                  onPressed: () =>
+                                      _copyCode(context, house.inviteCode),
+                                ),
+                              ],
+                            ),
+                            Text(
+                              '${house.currency.label} · ${house.currency.code}',
+                              style: const TextStyle(color: Midnight.muted),
+                            ),
+                          ],
                         ),
                       ),
-                      const Divider(),
+                      const SizedBox(height: 20),
+                      Text(
+                        'السكان (${house.members.length})',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
                       for (final member in house.members)
                         ListTile(
-                          leading: const Icon(Icons.person),
+                          leading: CircleAvatar(
+                            backgroundColor: context.ink.tile,
+                            foregroundColor: member.id == userId
+                                ? Midnight.accent
+                                : Midnight.white,
+                            child: Text(
+                              member.name.isEmpty
+                                  ? '؟'
+                                  : member.name.characters.first,
+                            ),
+                          ),
                           title: Text(
                             member.id == userId
                                 ? '${member.name} (أنت)'
@@ -99,6 +140,8 @@ class HouseScreen extends ConsumerWidget {
                       ListTile(
                         enabled: !action.isLoading,
                         leading: const Icon(Icons.logout),
+                        textColor: Theme.of(context).colorScheme.error,
+                        iconColor: Theme.of(context).colorScheme.error,
                         title: const Text('مغادرة البيت'),
                         onTap: () => _leave(context, ref),
                       ),

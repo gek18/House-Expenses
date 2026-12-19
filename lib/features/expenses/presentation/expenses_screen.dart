@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/currency.dart';
 import '../domain/expense.dart';
-import '../domain/money.dart';
+import '../../../core/midnight.dart';
+import 'dashboard.dart';
+import 'house_dock.dart';
 import 'expenses_view_model.dart';
 import 'expense_form.dart';
 import 'monthly_accounts_view.dart';
@@ -32,7 +34,8 @@ class ExpensesScreen extends ConsumerStatefulWidget {
 }
 
 class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
-  bool _accounts = false;
+  HousePage page = HousePage.home;
+  void _show(HousePage next) => setState(() => page = next);
   ExpenseScope get scope => (houseId: widget.houseId, userId: widget.payerId);
 
   void _open([Expense? original]) {
@@ -86,80 +89,152 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     final actions = ref.watch(expenseActionsProvider(scope).notifier);
     final busy = ref.watch(expenseActionsProvider(scope)).isLoading;
     final local = MaterialLocalizations.of(context);
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.houseName),
-        actions: [
-          IconButton(
-            tooltip: 'السكان ورمز الدعوة',
-            icon: const Icon(Icons.group),
-            onPressed: widget.onOpenHouse,
-          ),
-          IconButton(
-            tooltip: 'حسابي',
-            icon: const Icon(Icons.account_circle),
-            onPressed: widget.onOpenAccount,
-          ),
-        ],
-      ),
-      floatingActionButton: _accounts
-          ? null
-          : FloatingActionButton.extended(
-              onPressed: !busy && widget.members.containsKey(widget.payerId)
-                  ? () => _open()
-                  : null,
-              icon: const Icon(Icons.add),
-              label: const Text('إضافة مصروف'),
-            ),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 680),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    IconButton(
-                      tooltip: 'الشهر السابق',
-                      onPressed: calendar.canGoBack ? calendar.previous : null,
-                      icon: const Icon(Icons.chevron_left),
+    final owner = widget.members[widget.payerId] ?? '';
+    Widget row(Expense e) {
+      final mine = actions.owns(e);
+      return ExpenseRow(
+        expense: e,
+        payer: mine ? 'أنت' : widget.members[e.payerId] ?? 'ساكن سابق',
+        currency: widget.currency,
+        detailed: page == HousePage.expenses,
+        onEdit: mine && !busy ? () => _open(e) : null,
+        onDelete: mine && !busy ? () => _delete(e) : null,
+      );
+    }
+
+    final compact = MediaQuery.sizeOf(context).height < 460;
+    return PopScope(
+      canPop: page == HousePage.home,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) _show(HousePage.home);
+      },
+      child: Scaffold(
+        bottomNavigationBar: HouseDock(
+          page: page,
+          select: _show,
+          onHouse: widget.onOpenHouse,
+          onAdd: !busy && widget.members.containsKey(widget.payerId)
+              ? () => _open()
+              : null,
+        ),
+        body: SafeArea(
+          bottom: false,
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 680),
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Pressable(
+                            onTap: widget.onOpenHouse,
+                            child: Row(
+                              children: [
+                                const HouseMark(),
+                                const SizedBox(width: 10),
+                                Flexible(
+                                  child: Text(
+                                    widget.houseName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleLarge,
+                                  ),
+                                ),
+                                const Icon(Icons.expand_more),
+                              ],
+                            ),
+                          ),
+                        ),
+                        Tooltip(
+                          message: 'حسابي',
+                          child: Pressable(
+                            onTap: widget.onOpenAccount,
+                            child: Center(
+                              child: CircleAvatar(
+                                radius: 19,
+                                backgroundColor: context.ink.tile,
+                                foregroundColor: Midnight.white,
+                                child: Text(
+                                  owner.isEmpty ? '؟' : owner.characters.first,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 19,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    Expanded(
-                      child: Text(
-                        '${local.formatMonthYear(month)} · ${widget.currency.code}',
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'الشهر التالي',
-                      onPressed: calendar.canGoForward ? calendar.next : null,
-                      icon: const Icon(Icons.chevron_right),
-                    ),
-                  ],
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                  child: SegmentedButton<bool>(
-                    showSelectedIcon: false,
-                    expandedInsets: EdgeInsets.zero,
-                    segments: const [
-                      ButtonSegment(value: false, label: Text('المصاريف')),
-                      ButtonSegment(value: true, label: Text('الحسابات')),
-                    ],
-                    selected: {_accounts},
-                    onSelectionChanged: (value) =>
-                        setState(() => _accounts = value.single),
                   ),
-                ),
-                Expanded(
-                  child: _accounts
-                      ? MonthlyAccountsView(
-                          key: ValueKey(month),
-                          scope: scope,
-                          members: widget.members,
-                          currency: widget.currency,
-                        )
-                      : ref
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const SizedBox(width: 16),
+                      const Expanded(child: Divider()),
+                      IconButton(
+                        tooltip: 'الشهر السابق',
+                        onPressed: calendar.canGoBack
+                            ? calendar.previous
+                            : null,
+                        icon: const Icon(Icons.chevron_left),
+                      ),
+                      Flexible(
+                        flex: 2,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              local
+                                  .formatMonthYear(month)
+                                  .replaceAllMapped(
+                                    RegExp('[٠-٩]'),
+                                    (m) => (m[0]!.codeUnitAt(0) - 0x660)
+                                        .toString(),
+                                  ),
+                              style: const TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'الشهر التالي',
+                        onPressed: calendar.canGoForward ? calendar.next : null,
+                        icon: const Icon(Icons.chevron_right),
+                      ),
+                      const Expanded(child: Divider()),
+                      const SizedBox(width: 16),
+                    ],
+                  ),
+                  if (!compact) const SizedBox(height: 4),
+                  Expanded(
+                    child: switch (page) {
+                      HousePage.home => Dashboard(
+                        key: ValueKey(month),
+                        scope: scope,
+                        currency: widget.currency,
+                        row: row,
+                        onSeeAll: () => _show(HousePage.expenses),
+                      ),
+                      HousePage.accounts => MonthlyAccountsView(
+                        key: ValueKey(month),
+                        scope: scope,
+                        members: widget.members,
+                        currency: widget.currency,
+                      ),
+                      HousePage.expenses =>
+                        ref
                             .watch(provider)
                             .when(
                               loading: () => const Center(
@@ -174,60 +249,25 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                                 ),
                               ),
                               data: (items) => items.isEmpty
-                                  ? const Center(
-                                      child: Text('لا توجد مصاريف بعد'),
-                                    )
-                                  : ListView.builder(
-                                      padding: const EdgeInsets.only(
-                                        bottom: 96,
+                                  ? const Center(child: EmptyExpenses())
+                                  : ListView.separated(
+                                      key: ValueKey(month),
+                                      padding: const EdgeInsets.fromLTRB(
+                                        16,
+                                        0,
+                                        16,
+                                        12,
                                       ),
                                       itemCount: items.length,
-                                      itemBuilder: (_, i) {
-                                        final e = items[i];
-                                        final mine = actions.owns(e);
-                                        final name = mine
-                                            ? 'أنت'
-                                            : widget.members[e.payerId] ??
-                                                  'ساكن سابق';
-                                        return ListTile(
-                                          title: Text(e.description),
-                                          subtitle: Text(
-                                            '$name · ${local.formatMediumDate(e.date)}\n${decimalAmount(e.amount, widget.currency)} ${widget.currency.symbol}',
-                                          ),
-                                          isThreeLine: true,
-                                          trailing: mine
-                                              ? PopupMenuButton<String>(
-                                                  enabled: !busy,
-                                                  tooltip: 'خيارات المصروف',
-                                                  onSelected: (choice) {
-                                                    if (choice == 'delete') {
-                                                      _delete(e);
-                                                    } else {
-                                                      _open(e);
-                                                    }
-                                                  },
-                                                  itemBuilder: (_) => const [
-                                                    PopupMenuItem(
-                                                      value: 'edit',
-                                                      child: Text(
-                                                        'تعديل المصروف',
-                                                      ),
-                                                    ),
-                                                    PopupMenuItem(
-                                                      value: 'delete',
-                                                      child: Text(
-                                                        'حذف المصروف',
-                                                      ),
-                                                    ),
-                                                  ],
-                                                )
-                                              : null,
-                                        );
-                                      },
+                                      separatorBuilder: (_, _) =>
+                                          const Divider(height: 1),
+                                      itemBuilder: (_, i) => row(items[i]),
                                     ),
                             ),
-                ),
-              ],
+                    },
+                  ),
+                ],
+              ),
             ),
           ),
         ),

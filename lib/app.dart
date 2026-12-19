@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'core/midnight.dart';
 import 'features/auth/presentation/account_screen.dart';
 import 'features/auth/presentation/auth_view_model.dart';
 import 'features/auth/presentation/sign_in_screen.dart';
@@ -15,6 +16,8 @@ class HouseExpensesApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => MaterialApp(
     title: 'مصاريف البيت',
+    debugShowCheckedModeBanner:false,
+    theme:midnightTheme,
     locale: const Locale('ar'),
     supportedLocales: const [Locale('ar')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,

@@ -1,5 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../../core/midnight.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'auth_view_model.dart';
@@ -66,8 +69,9 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                 child: AutofillGroup(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 16,
+                    spacing: 12,
                     children: [
+                      const Center(child: HouseMark(size: 52)),
                       Text(
                         'مصاريف البيت',
                         textAlign: TextAlign.center,
@@ -83,6 +87,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                         autocorrect: false,
                         autofillHints: const [AutofillHints.email],
                         decoration: const InputDecoration(
+                          prefixIcon: Icon(Icons.mail_outline),
                           labelText: 'البريد الإلكتروني',
                           border: OutlineInputBorder(),
                         ),
@@ -105,6 +110,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                               : AutofillHints.password,
                         ],
                         decoration: InputDecoration(
+                          prefixIcon: const Icon(Icons.lock_outline),
                           labelText: 'كلمة السر',
                           border: const OutlineInputBorder(),
                           suffixIcon: IconButton(

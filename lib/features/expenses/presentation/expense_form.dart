@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/midnight.dart';
+
 import '../../../core/currency.dart';
 import '../domain/expense.dart';
 import '../domain/money.dart';
@@ -100,7 +102,8 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
           children: [
             Text(
               expense.description,
-              style: Theme.of(context).textTheme.titleMedium,
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(color: Midnight.accent),
             ),
             Text(
               MaterialLocalizations.of(context).formatMediumDate(expense.date),
@@ -117,7 +120,8 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
             const Divider(),
             Text(
               'يرجع لك ${_money(expense.reimbursable)}',
-              style: Theme.of(context).textTheme.titleMedium,
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(color: Midnight.accent),
             ),
           ],
         ),
@@ -160,10 +164,25 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
                           ScrollViewKeyboardDismissBehavior.onDrag,
                       padding: const EdgeInsets.all(20),
                       children: [
-                        Text('دفع بواسطة ${_name(widget.payerId)}'),
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.person_outline,
+                              color: Midnight.accent,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'دفع بواسطة ${_name(widget.payerId)}',
+                              ),
+                            ),
+                          ],
+                        ),
                         const SizedBox(height: 20),
                         TextFormField(
                           controller: _amount,
+                          style: Theme.of(context).textTheme.headlineSmall,
+                          textAlign: TextAlign.center,
                           textDirection: TextDirection.ltr,
                           textInputAction: TextInputAction.next,
                           keyboardType: const TextInputType.numberWithOptions(
@@ -173,6 +192,10 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
                           decoration: InputDecoration(
                             labelText: 'المبلغ (${widget.currency.code})',
                             suffixText: widget.currency.symbol,
+                            suffixStyle: const TextStyle(
+                              color: Midnight.accent,
+                              fontWeight: FontWeight.bold,
+                            ),
                             hintText: decimalAmount(0, widget.currency),
                             border: OutlineInputBorder(),
                           ),
@@ -187,6 +210,7 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
                           textInputAction: TextInputAction.done,
                           autovalidateMode: AutovalidateMode.onUserInteraction,
                           decoration: const InputDecoration(
+                            prefixIcon: Icon(Icons.receipt_long_outlined),
                             labelText: 'الوصف',
                             hintText: 'مثلاً فاتورة الكهرباء',
                             border: OutlineInputBorder(),
@@ -198,7 +222,10 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
                         ),
                         ListTile(
                           contentPadding: EdgeInsets.zero,
-                          leading: const Icon(Icons.calendar_today),
+                          leading: const Icon(
+                            Icons.calendar_today_outlined,
+                            color: Midnight.accent,
+                          ),
                           title: const Text('تاريخ المصروف'),
                           subtitle: Text(
                             MaterialLocalizations.of(context)
@@ -219,6 +246,10 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
                         ),
                         for (final id in args.choices)
                           CheckboxListTile(
+                            shape: const RoundedRectangleBorder(
+                              borderRadius: Midnight.small,
+                            ),
+                            activeColor: Midnight.accent,
                             value: draft.selected.contains(id),
                             title: Text(_name(id)),
                             onChanged: (checked) =>

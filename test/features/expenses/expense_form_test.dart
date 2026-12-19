@@ -52,7 +52,7 @@ void main() {
     await tap(find.text('KWD'));
     await tap(find.text('إنشاء البيت'));
     expect(houses.house!.currency.code, 'KWD');
-    await tap(find.text('إضافة مصروف'));
+    await tap(find.byTooltip('إضافة مصروف'));
     final fields = find.byType(TextFormField);
     await tester.enterText(fields.first, '١٫٠٠٥');
     await tester.enterText(fields.last, 'قهوة');
@@ -91,7 +91,8 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await tap('إضافة مصروف');
+    await tester.tap(find.byTooltip('إضافة مصروف'));
+    await tester.pumpAndSettle();
     final fields = find.byType(TextFormField);
     await tester.enterText(fields.first, '١٠٫٠١');
     await tester.enterText(fields.last, 'خبز');
