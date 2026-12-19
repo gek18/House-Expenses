@@ -1,0 +1,47 @@
+{
+  "firestore": {
+    "database": "(default)",
+    "location": "europe-west3",
+    "rules": "firestore.rules"
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "house-expenses-app",
+          "appId": "1:1006077714306:android:6cf42b254191a06956f99b",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "house-expenses-app",
+          "configurations": {
+            "android": "1:1006077714306:android:6cf42b254191a06956f99b",
+            "ios": "1:1006077714306:ios:9a7a031bca0d158056f99b"
+          }
+        }
+      }
+    }
+  },
+  "auth": {
+    "providers": {
+      "emailPassword": true,
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "House Expenses",
+        "supportEmail": "support@structacode.dev",
+        "authorizedRedirectUris": [
+          "https://house-expenses-app.firebaseapp.com/__/auth/handler"
+        ]
+      }
+    }
+  },
+  "emulators": {
+    "auth": {
+      "port": 9099
+    },
+    "firestore": {
+      "port": 8180
+    }
+  }
+}

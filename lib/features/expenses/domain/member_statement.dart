@@ -1,0 +1,30 @@
+import 'expense.dart';
+
+/// One expense as it affects one person.
+typedef StatementLine = ({Expense expense, int paid, int share});
+
+/// One person's account for one month, kept expense by expense.
+class MemberStatement {
+  MemberStatement(
+    this.memberId,
+    Iterable<Expense> expenses, {
+    required int year,
+    required int month,
+  }) : lines = [
+         for (final e in expenses)
+           if (e.date.year == year &&
+               e.date.month == month &&
+               (e.payerId == memberId || e.participantIds.contains(memberId)))
+             (
+               expense: e,
+               paid: e.payerId == memberId ? e.amount : 0,
+               share: e.shares[memberId] ?? 0,
+             ),
+       ];
+
+  final String memberId;
+  final List<StatementLine> lines;
+
+  /// Positive: the others owe this person. Negative: this person owes.
+  int get balance => lines.fold(0, (sum, line) => sum + line.paid - line.share);
+}

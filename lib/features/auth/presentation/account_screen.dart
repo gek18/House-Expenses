@@ -1,0 +1,119 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../domain/auth_service.dart';
+import 'auth_controller.dart';
+import 'auth_error_text.dart';
+
+class AccountScreen extends ConsumerWidget {
+  const AccountScreen({super.key});
+
+  Future<void> _delete(
+    BuildContext context,
+    WidgetRef ref,
+    AppUser user,
+  ) async {
+    final needsPassword = user.method == SignInMethod.email;
+    var password = '';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: const Text('حذف الحساب نهائياً؟'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 16,
+          children: [
+            const Text('سنحذف حسابك وبياناتك. لا يمكن التراجع عن ذلك.'),
+            if (needsPassword)
+              TextField(
+                obscureText: true,
+                textDirection: TextDirection.ltr,
+                onChanged: (value) => password = value,
+                decoration: const InputDecoration(
+                  labelText: 'كلمة السر للتأكيد',
+                  border: OutlineInputBorder(),
+                ),
+              )
+            else
+              const Text('سنطلب منك تسجيل الدخول مرة أخرى للتأكيد.'),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('إلغاء'),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('حذف نهائي'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    await ref
+        .read(authControllerProvider.notifier)
+        .run((auth) => auth.deleteAccount(password: password));
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Signing out or deleting the account leaves nothing to show here.
+    ref.listen(userProvider, (_, next) {
+      if (next.hasValue && next.value == null) {
+        Navigator.popUntil(context, (route) => route.isFirst);
+      }
+    });
+    final user = ref.watch(userProvider).value;
+    final action = ref.watch(authControllerProvider);
+    final busy = action.isLoading || user == null;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('حسابي')),
+      body: SafeArea(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: ListView(
+              children: [
+                if (action.isLoading)
+                  const LinearProgressIndicator(semanticsLabel: 'جارٍ التنفيذ'),
+                if (action.hasError)
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: AuthErrorText(action.error!),
+                  ),
+                if (user?.email case final email?)
+                  ListTile(
+                    leading: const Icon(Icons.person),
+                    title: Text(email),
+                  ),
+                ListTile(
+                  enabled: !busy,
+                  leading: const Icon(Icons.logout),
+                  title: const Text('تسجيل الخروج'),
+                  onTap: () => ref
+                      .read(authControllerProvider.notifier)
+                      .run((auth) => auth.signOut()),
+                ),
+                ListTile(
+                  enabled: !busy,
+                  leading: const Icon(Icons.delete_forever),
+                  textColor: Theme.of(context).colorScheme.error,
+                  iconColor: Theme.of(context).colorScheme.error,
+                  title: const Text('حذف الحساب'),
+                  onTap: () => _delete(context, ref, user!),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

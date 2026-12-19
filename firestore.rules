@@ -1,0 +1,55 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function house(houseId) {
+      return /databases/$(database)/documents/houses/$(houseId);
+    }
+    function member(houseId) {
+      return /databases/$(database)/documents/houses/$(houseId)/members/$(request.auth.uid);
+    }
+    function isName(value) {
+      return value is string && value.size() > 0 && value.size() <= 40;
+    }
+
+    // Which house a user is in. Only they can see or change it.
+    match /users/{uid} {
+      allow read, delete: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['houseId'])
+        && existsAfter(member(request.resource.data.houseId));
+    }
+
+    match /houses/{houseId} {
+      allow get: if signedIn() && exists(member(houseId));
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['name', 'inviteCode'])
+        && isName(request.resource.data.name)
+        && request.resource.data.inviteCode.matches('^[A-HJKMNP-Z2-9]{8}$')
+        && existsAfter(member(houseId))
+        && getAfter(/databases/$(database)/documents/invites/$(request.resource.data.inviteCode)).data.houseId == houseId;
+
+      match /members/{uid} {
+        allow read: if signedIn() && exists(member(houseId));
+        // Joining: only as yourself, and only with the house's own code.
+        allow create: if signedIn() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['name', 'inviteCode'])
+          && isName(request.resource.data.name)
+          && request.resource.data.inviteCode == getAfter(house(houseId)).data.inviteCode;
+        allow delete: if signedIn() && request.auth.uid == uid;
+      }
+    }
+
+    // A code can be looked up but never listed. It is made with its house only,
+    // so nobody can make a second code for a house that exists.
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['houseId'])
+        && !exists(house(request.resource.data.houseId))
+        && getAfter(house(request.resource.data.houseId)).data.inviteCode == code;
+    }
+  }
+}

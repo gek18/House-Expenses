@@ -1,0 +1,89 @@
+// Run with:
+// firebase emulators:exec --only firestore --project demo-house "node --test test/firestore_rules_test.mjs"
+import assert from 'node:assert/strict';
+import { before, test } from 'node:test';
+
+const root = 'projects/demo-house/databases/(default)/documents';
+const url = `http://${process.env.FIRESTORE_EMULATOR_HOST}/v1/${root}`;
+const CODE = 'ABCD2345';
+
+// The emulator accepts unsigned tokens.
+function headers(uid) {
+  if (!uid) return {};
+  const part = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
+  const now = Math.floor(Date.now() / 1000);
+  const claims = {
+    sub: uid, user_id: uid, iat: now, auth_time: now, exp: now + 3600,
+    iss: 'https://securetoken.google.com/demo-house', aud: 'demo-house',
+  };
+  return { Authorization: `Bearer ${part({ alg: 'none', typ: 'JWT' })}.${part(claims)}.` };
+}
+
+const read = async (uid, path) => (await fetch(`${url}/${path}`, { headers: headers(uid) })).status;
+
+async function commit(uid, ...writes) {
+  const response = await fetch(`${url}:commit`, {
+    method: 'POST',
+    headers: { ...headers(uid), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ writes }),
+  });
+  return response.status;
+}
+const set = (path, data) => ({
+  update: {
+    name: `${root}/${path}`,
+    fields: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, { stringValue: v }])),
+  },
+});
+const remove = (path) => ({ delete: `${root}/${path}` });
+
+const create = (uid, house, code) => [
+  set(`houses/${house}`, { name: 'House', inviteCode: code }),
+  set(`invites/${code}`, { houseId: house }),
+  ...join(uid, house, code),
+];
+const join = (uid, house, code) => [
+  set(`houses/${house}/members/${uid}`, { name: uid, inviteCode: code }),
+  set(`users/${uid}`, { houseId: house }),
+];
+
+before(async () => assert.equal(await commit('ali', ...create('ali', 'h1', CODE)), 200));
+
+test('a housemate joins with the code and then sees the house', async () => {
+  assert.equal(await read('sami', 'houses/h1'), 403);
+  assert.equal(await read('sami', `invites/${CODE}`), 200);
+  assert.equal(await commit('sami', ...join('sami', 'h1', CODE)), 200);
+  assert.equal(await read('sami', 'houses/h1'), 200);
+  assert.equal(await read('sami', 'houses/h1/members'), 200);
+  assert.equal(await read('sami', 'users/sami'), 200);
+});
+
+test('an outsider sees nothing', async () => {
+  for (const path of ['houses', 'houses/h1', 'houses/h1/members', 'houses/h1/members/ali', 'users/ali', 'invites']) {
+    assert.equal(await read('eve', path), 403, path);
+    assert.equal(await read(null, path), 403, `${path} signed out`);
+  }
+  assert.equal(await read(null, `invites/${CODE}`), 403);
+});
+
+test('nobody joins without the right code', async () => {
+  assert.equal(await commit('eve', ...join('eve', 'h1', 'WWWW2222')), 403);
+  assert.equal(await commit('eve', set('users/eve', { houseId: 'h1' })), 403);
+  // Making a new code for an existing house must not open it.
+  assert.equal(
+    await commit('eve', set('invites/WWWW2222', { houseId: 'h1' }), ...join('eve', 'h1', 'WWWW2222')), 403);
+  assert.equal(await commit('eve', ...create('eve', 'h1', 'WWWW2222')), 403);
+});
+
+test('nobody acts for someone else', async () => {
+  assert.equal(await commit('eve', ...join('victim', 'h1', CODE)), 403);
+  assert.equal(await commit('eve', remove('houses/h1/members/ali')), 403);
+  assert.equal(await commit('eve', remove('users/ali')), 403);
+  assert.equal(await commit('eve', ...create('eve', 'h2', CODE)), 403);
+});
+
+test('leaving removes access', async () => {
+  assert.equal(await commit('omar', ...join('omar', 'h1', CODE)), 200);
+  assert.equal(await commit('omar', remove('houses/h1/members/omar'), remove('users/omar')), 200);
+  assert.equal(await read('omar', 'houses/h1'), 403);
+});

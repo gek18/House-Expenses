@@ -1,0 +1,166 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../domain/invite_code.dart';
+import 'house_controller.dart';
+import 'house_error_text.dart';
+
+/// Create a house, or join one with a code from a housemate.
+class HouseSetupScreen extends ConsumerStatefulWidget {
+  const HouseSetupScreen({
+    required this.userId,
+    required this.onOpenAccount,
+    super.key,
+  });
+
+  final String userId;
+  final VoidCallback onOpenAccount;
+
+  @override
+  ConsumerState<HouseSetupScreen> createState() => _HouseSetupScreenState();
+}
+
+class _HouseSetupScreenState extends ConsumerState<HouseSetupScreen> {
+  final _form = GlobalKey<FormState>();
+  final _memberName = TextEditingController();
+  final _houseName = TextEditingController();
+  final _code = TextEditingController();
+  bool _joining = false;
+
+  @override
+  void dispose() {
+    _memberName.dispose();
+    _houseName.dispose();
+    _code.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_form.currentState!.validate()) return;
+    final memberName = _memberName.text.trim();
+    await ref
+        .read(houseControllerProvider.notifier)
+        .run(
+          (houses) => _joining
+              ? houses.joinHouse(
+                  userId: widget.userId,
+                  memberName: memberName,
+                  code: parseInviteCode(_code.text)!,
+                )
+              : houses.createHouse(
+                  userId: widget.userId,
+                  memberName: memberName,
+                  houseName: _houseName.text.trim(),
+                ),
+        );
+  }
+
+  static String? _required(String? value) =>
+      value!.trim().isEmpty ? 'هذا الحقل مطلوب' : null;
+
+  @override
+  Widget build(BuildContext context) {
+    final action = ref.watch(houseControllerProvider);
+    final busy = action.isLoading;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('بيتك'),
+        actions: [
+          IconButton(
+            tooltip: 'حسابي',
+            icon: const Icon(Icons.account_circle),
+            onPressed: widget.onOpenAccount,
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Form(
+                key: _form,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 16,
+                  children: [
+                    SegmentedButton<bool>(
+                      segments: const [
+                        ButtonSegment(value: false, label: Text('بيت جديد')),
+                        ButtonSegment(value: true, label: Text('عندي رمز')),
+                      ],
+                      selected: {_joining},
+                      onSelectionChanged: busy
+                          ? null
+                          : (selected) =>
+                                setState(() => _joining = selected.single),
+                    ),
+                    TextFormField(
+                      key: const Key('memberName'),
+                      controller: _memberName,
+                      enabled: !busy,
+                      maxLength: 40,
+                      textInputAction: TextInputAction.next,
+                      autofillHints: const [AutofillHints.givenName],
+                      decoration: const InputDecoration(
+                        labelText: 'اسمك',
+                        helperText: 'يظهر لسكان البيت فقط',
+                        border: OutlineInputBorder(),
+                      ),
+                      validator: _required,
+                    ),
+                    if (_joining)
+                      TextFormField(
+                        key: const Key('code'),
+                        controller: _code,
+                        enabled: !busy,
+                        textDirection: TextDirection.ltr,
+                        textCapitalization: TextCapitalization.characters,
+                        autocorrect: false,
+                        textInputAction: TextInputAction.done,
+                        onFieldSubmitted: (_) => _submit(),
+                        decoration: const InputDecoration(
+                          labelText: 'رمز البيت',
+                          helperText: 'اطلبه من أحد سكان البيت',
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: (value) => parseInviteCode(value!) == null
+                            ? 'الرمز 8 أحرف وأرقام إنجليزية'
+                            : null,
+                      )
+                    else
+                      TextFormField(
+                        key: const Key('houseName'),
+                        controller: _houseName,
+                        enabled: !busy,
+                        maxLength: 40,
+                        textInputAction: TextInputAction.done,
+                        onFieldSubmitted: (_) => _submit(),
+                        decoration: const InputDecoration(
+                          labelText: 'اسم البيت',
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: _required,
+                      ),
+                    if (action.hasError) HouseErrorText(action.error!),
+                    FilledButton(
+                      onPressed: busy ? null : _submit,
+                      child: Text(_joining ? 'انضمام' : 'إنشاء البيت'),
+                    ),
+                    if (busy)
+                      const LinearProgressIndicator(
+                        semanticsLabel: 'جارٍ التنفيذ',
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

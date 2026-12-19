@@ -1,0 +1,55 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'features/auth/presentation/account_screen.dart';
+import 'features/auth/presentation/auth_controller.dart';
+import 'features/auth/presentation/sign_in_screen.dart';
+import 'features/expenses/presentation/expenses_screen.dart';
+import 'features/house/presentation/house_gate.dart';
+import 'features/house/presentation/house_screen.dart';
+
+/// The only place that knows more than one feature.
+class HouseExpensesApp extends ConsumerWidget {
+  const HouseExpensesApp({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => MaterialApp(
+    title: 'مصاريف البيت',
+    locale: const Locale('ar'),
+    supportedLocales: const [Locale('ar')],
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
+    home: switch (ref.watch(userProvider)) {
+      AsyncData(value: null) => const SignInScreen(),
+      AsyncData(value: final user?) => _SignedInHome(userId: user.id),
+      AsyncError() => const Scaffold(
+        body: Center(child: Text('حدث خطأ. أعد فتح التطبيق.')),
+      ),
+      _ => const Scaffold(body: Center(child: CircularProgressIndicator())),
+    },
+  );
+}
+
+class _SignedInHome extends StatelessWidget {
+  const _SignedInHome({required this.userId});
+
+  final String userId;
+
+  @override
+  Widget build(BuildContext context) {
+    void open(Widget screen) => Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => screen),
+    );
+    void openAccount() => open(const AccountScreen());
+
+    return HouseGate(
+      userId: userId,
+      onOpenAccount: openAccount,
+      builder: (house) => ExpensesScreen(
+        houseName: house.name,
+        onOpenHouse: () => open(HouseScreen(userId: userId, houseId: house.id)),
+        onOpenAccount: openAccount,
+      ),
+    );
+  }
+}

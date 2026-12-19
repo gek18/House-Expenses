@@ -1,0 +1,42 @@
+/// One payment made by one housemate.
+class Expense {
+  Expense({
+    required this.id,
+    required this.description,
+    required this.payerId,
+    required this.amount,
+    required this.date,
+    required Iterable<String> participantIds,
+  }) : participantIds = List.unmodifiable(
+         participantIds.toSet().toList()..sort(),
+       ) {
+    if (amount <= 0) throw ArgumentError.value(amount, 'amount');
+    if (this.participantIds.isEmpty) {
+      throw ArgumentError.value(participantIds, 'participantIds');
+    }
+  }
+
+  final String id;
+  final String description;
+  final String payerId;
+
+  /// In the currency's smallest unit, because doubles lose money.
+  final int amount;
+  final DateTime date;
+
+  /// Who shares the cost. For a whole-house expense, the members at that time,
+  /// so old expenses stay correct when someone moves in or out.
+  /// The payer is absent when they only paid on behalf of others.
+  final List<String> participantIds;
+
+  /// Each participant's share. Units that do not divide evenly go one each to
+  /// the first ids, so the shares always add up to [amount].
+  Map<String, int> get shares {
+    final base = amount ~/ participantIds.length;
+    final remainder = amount % participantIds.length;
+    return {
+      for (final (i, id) in participantIds.indexed)
+        id: base + (i < remainder ? 1 : 0),
+    };
+  }
+}
