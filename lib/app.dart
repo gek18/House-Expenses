@@ -8,6 +8,7 @@ import 'core/midnight.dart';
 import 'features/auth/presentation/account_screen.dart';
 import 'features/auth/presentation/auth_view_model.dart';
 import 'features/auth/presentation/sign_in_screen.dart';
+import 'features/auth/presentation/verify_email_screen.dart';
 import 'features/expenses/presentation/expenses_screen.dart';
 import 'features/expenses/presentation/leave_review.dart';
 import 'features/house/presentation/house_gate.dart';
@@ -39,16 +40,60 @@ class HouseExpensesApp extends ConsumerWidget {
   );
 }
 
-class _SessionGate extends ConsumerWidget {
+class _SessionGate extends ConsumerStatefulWidget {
   const _SessionGate(this.launch);
   final Animation<double>? launch;
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_SessionGate> createState() => _SessionGateState();
+}
+
+class _SessionGateState extends ConsumerState<_SessionGate> {
+  late final AppLifecycleListener _lifecycle;
+  bool _refreshing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _refresh);
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
+    if (_refreshing || ref.read(authViewModelProvider).isLoading) return;
+    _refreshing = true;
+    try {
+      await ref.read(authServiceProvider).refreshSession();
+    } on Exception {
+      // Keep the current session on transient network failures.
+    } finally {
+      _refreshing = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(userProvider, (previous, next) {
+      final before = previous?.asData?.value;
+      final after = next.asData?.value;
+      if (before != null && next.hasValue &&
+          (before.id != after?.id || before.verified != after?.verified)) {
+        Navigator.popUntil(context, (route) => route.isFirst);
+      }
+    });
+    final launch = widget.launch;
     final state = ref.watch(userProvider);
     final progress = launch ?? const AlwaysStoppedAnimation(1.0);
     if (state is AsyncLoading) return LaunchScreen(progress);
     final page = switch (state) {
       AsyncData(value: null) => const SignInScreen(),
+      AsyncData(value: final user?) when !user.verified =>
+        VerifyEmailScreen(email: user.email ?? ''),
       AsyncData(value: final user?) => _SignedInHome(userId: user.id),
       AsyncError() => Scaffold(
         body: Center(

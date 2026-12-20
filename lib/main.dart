@@ -128,7 +128,12 @@ Widget composeApp({
         FirebaseAuthService(
           FirebaseAuth.instance,
           GoogleSignIn.instance,
-          deleteUserData: (id) => houses.leaveHouse(id),
+          cleanupReady: () async {
+            final config = await FirebaseFirestore.instance
+                .doc('system/accountDeletion')
+                .get(const GetOptions(source: Source.server));
+            return config.data()?['enabled'] == true;
+          },
         ),
       ),
       houseRepositoryProvider.overrideWith((ref) => houses),

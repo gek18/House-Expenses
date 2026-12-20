@@ -12,6 +12,13 @@ Future<void> fillForm(WidgetTester tester) async {
 }
 
 void main() {
+  test('new passwords require both cases and a symbol, digits optional', () {
+    expect(isValidNewPassword('Abcdefg!'), isTrue);
+    for (final value in ['Abcdef!', 'abcdefg!', 'ABCDEFG!', 'Abcdefg1', 'Abcdefg ']) {
+      expect(isValidNewPassword(value), isFalse);
+    }
+  });
+
   testWidgets('email sign-in opens the app', (tester) async {
     final auth = FakeAuthService();
     await pumpApp(tester, auth);
@@ -24,7 +31,7 @@ void main() {
   });
 
   testWidgets(
-    'registration requires a matching password and opens house setup',
+    'registration requires a matching password and verified mailbox',
     (tester) async {
       final auth = FakeAuthService();
       await pumpApp(tester, auth);
@@ -32,18 +39,28 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('حساب جديد'), findsOneWidget);
       await fillForm(tester);
-      await tester.enterText(find.byType(TextFormField).at(1), 'different');
+      await tester.enterText(find.byType(TextFormField).at(1), 'Different!');
       await tester.ensureVisible(find.text('إنشاء حساب'));
       await tester.tap(find.text('إنشاء حساب'));
       await tester.pumpAndSettle();
       expect(find.text('كلمتا السر غير متطابقتين'), findsOneWidget);
       expect(auth.calls, isEmpty);
       await tester.enterText(find.byType(TextFormField).at(1), 'secret1');
+      await tester.tap(find.text('إنشاء حساب'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('8 خانات على الأقل'), findsWidgets);
+      expect(auth.calls, isEmpty);
+      await tester.enterText(find.byType(TextFormField).at(1), 'Abcdefg!');
+      await tester.enterText(find.byType(TextFormField).last, 'Abcdefg!');
       await tester.ensureVisible(find.text('إنشاء حساب'));
       await tester.tap(find.text('إنشاء حساب'));
       await tester.pumpAndSettle();
 
-      expect(auth.calls, ['create a@example.com secret1']);
+      expect(auth.calls, ['create a@example.com Abcdefg!']);
+      expect(find.text('أكّد بريدك الإلكتروني'), findsOneWidget);
+      expect(find.text('بيت جديد'), findsNothing);
+      await auth.signInWithEmail('a@example.com', 'Abcdefg!');
+      await tester.pumpAndSettle();
       expect(find.text('بيت جديد'), findsOneWidget);
     },
   );

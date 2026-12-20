@@ -17,6 +17,7 @@ const AppUser emailUser = (
   id: '1',
   email: 'a@example.com',
   method: SignInMethod.email,
+  verified: true,
 );
 
 class FakeAuthService implements AuthService {
@@ -44,7 +45,16 @@ class FakeAuthService implements AuthService {
       _do('signIn $email $password', result: emailUser);
   @override
   Future<void> createAccount(String email, String password) =>
-      _do('create $email $password', result: emailUser);
+      _do('create $email $password', result: (
+        id: emailUser.id,
+        email: email,
+        method: SignInMethod.email,
+        verified: false,
+      ));
+  @override
+  Future<void> sendVerification() => _do('resend', changes: false);
+  @override
+  Future<void> refreshSession() async {}
   @override
   Future<void> sendPasswordReset(String email) =>
       _do('reset $email', changes: false);

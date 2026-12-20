@@ -21,6 +21,23 @@ Expense bill(
 );
 
 void main() {
+  test('replacing deleted IDs preserves the rounding position and balances', () {
+    MonthlyAccounts ledger(String id) => MonthlyAccounts(month, ['b', 'c'], [
+      bill(id, 1000, [id, 'b', 'c']),
+      bill('c', 101, [id, 'b']),
+    ]);
+    final before = ledger('a');
+    final after = ledger('former:random');
+    for (final id in ['b', 'c']) {
+      final original = before.statements[id]!;
+      final updated = after.statements[id]!;
+      expect(updated.paid, original.paid);
+      expect(updated.share, original.share);
+      expect(updated.balance, original.balance);
+    }
+    expect(after.total, before.total);
+  });
+
   test(
     'separate expenses and independent months even over a year boundary',
     () {

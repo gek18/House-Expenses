@@ -34,6 +34,13 @@ class AuthViewModel extends ActionController {
   );
   Future<bool> resetPassword(String email) =>
       perform(() => _auth.sendPasswordReset(email.trim()));
+  Future<bool> resend() => perform(_auth.sendVerification);
+  Future<bool> checkEmail() => perform(() async {
+    final auth = _auth;
+    await auth.refreshSession();
+    final current = await auth.user.first;
+    if (current != null && !current.verified) throw AuthFailure.unverified;
+  });
   Future<bool> signInWithGoogle() => perform(_auth.signInWithGoogle);
   Future<bool> signInWithApple() => perform(_auth.signInWithApple);
   Future<bool> signOut() => perform(_auth.signOut);

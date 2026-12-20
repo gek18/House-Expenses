@@ -28,11 +28,13 @@ class AccountScreen extends ConsumerWidget {
           spacing: 16,
           children: [
             const Text(
-              'سنحذف حسابك وعضويتك. تبقى المصاريف المشتركة وأوصافها ومعرّفات المشاركين في سجل البيت. لا يمكن التراجع عن الحذف.',
+              'بعد حذف الحساب، تُزال عضويتك ومصاريفك الفردية وتُستبدل هويتك في المصاريف المشتركة بمعرّف بديل لكل بيت. تبقى المبالغ والتواريخ والحصص، وتُستبدل الأوصاف التي كتبتها. قد تستغرق المعالجة بعض الوقت. لا يمكن التراجع عن الحذف.',
             ),
             if (needsPassword)
               TextField(
                 obscureText: true,
+                autocorrect: false,
+                enableSuggestions: false,
                 textDirection: TextDirection.ltr,
                 onChanged: (value) => password = value,
                 decoration: const InputDecoration(
@@ -65,12 +67,6 @@ class AccountScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Signing out or deleting the account leaves nothing to show here.
-    ref.listen(userProvider, (_, next) {
-      if (next.hasValue && next.value == null) {
-        Navigator.popUntil(context, (route) => route.isFirst);
-      }
-    });
     final user = ref.watch(userProvider).value;
     final action = ref.watch(authViewModelProvider);
     final busy = action.isLoading || user == null;

@@ -1,5 +1,8 @@
-// The whole app on an Android emulator, against local Firebase emulators:
-// firebase emulators:exec --only auth,firestore --project house-expenses-app "fvm flutter test integration_test -d <device>"
+// Requires local Auth, Firestore and Functions emulators with the cleanup
+// readiness document seeded in the local Firestore instance only.
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -10,7 +13,28 @@ import 'package:house_expenses/main.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-const password = 'test-only-1';
+const password = 'TestOnly!';
+const usb = bool.fromEnvironment('USB_TEST');
+
+Future<void> verifyLocalEmail(String email) async {
+  final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
+  try {
+    final uri = Uri.http(
+      usb ? '127.0.0.1:9099' : '10.0.2.2:9099',
+      '/emulator/v1/projects/${Firebase.app().options.projectId}/oobCodes',
+    );
+    final request = await client.getUrl(uri);
+    request.followRedirects = false;
+    final response = await request.close();
+    final data = jsonDecode(await utf8.decoder.bind(response).join()) as Map;
+    final code = (data['oobCodes'] as List).lastWhere(
+      (entry) => entry['email'] == email && entry['requestType'] == 'VERIFY_EMAIL',
+    );
+    await FirebaseAuth.instance.applyActionCode(code['oobCode'] as String);
+  } finally {
+    client.close(force: true);
+  }
+}
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -21,7 +45,6 @@ void main() {
     );
     // Before anything else, so nothing reaches the live project.
     // With adb reverse on a physical phone, pass --dart-define=USB_TEST=true.
-    const usb = bool.fromEnvironment('USB_TEST');
     await FirebaseAuth.instance.useAuthEmulator(
       '127.0.0.1',
       9099,
@@ -80,6 +103,12 @@ void main() {
       await type(find.byType(TextFormField).at(1), password);
       await type(find.byType(TextFormField).last, password);
       await tap(find.text('إنشاء حساب'));
+      await waitFor(find.text('أكّدت بريدي'));
+      await waitFor(find.byWidgetPredicate(
+        (widget) => widget is FilledButton && widget.onPressed != null,
+      ));
+      await verifyLocalEmail(email);
+      await tap(find.text('أكّدت بريدي'));
       await waitFor(find.text('بيت جديد'));
     }
 
@@ -196,6 +225,9 @@ void main() {
     await waitFor(find.text('بيت الطلاب'));
     await tap(find.byTooltip('السكان ورمز الدعوة'));
     await waitFor(find.text('وسام (أنت)'));
+    for (var i = 0; i < 200 && find.text('أحمد').evaluate().isNotEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
     expect(find.text('أحمد'), findsNothing);
 
     // Leaving returns to house setup.

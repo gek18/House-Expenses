@@ -7,13 +7,18 @@ class Expense {
     required this.amount,
     required this.date,
     required Iterable<String> participantIds,
-  }) : participantIds = List.unmodifiable(
-         participantIds.toSet().toList()..sort(),
-       ) {
+  }) : participantIds = _ordered(participantIds) {
     if (amount <= 0) throw ArgumentError.value(amount, 'amount');
     if (this.participantIds.isEmpty) {
       throw ArgumentError.value(participantIds, 'participantIds');
     }
+  }
+
+  static List<String> _ordered(Iterable<String> participants) {
+    final ids = participants.toSet().toList();
+    // Cleanup replaces a deleted UID in its original rounding position.
+    if (!ids.any((id) => id.startsWith('former:'))) ids.sort();
+    return List.unmodifiable(ids);
   }
 
   final String id;

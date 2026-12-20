@@ -1,28 +1,31 @@
-import 'dart:developer';
-
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../domain/auth_service.dart';
 
 class FirebaseAuthService implements AuthService {
-  FirebaseAuthService(this._auth, this._google, {required this.deleteUserData});
+  FirebaseAuthService(this._auth, this._google, {required this.cleanupReady});
 
   final FirebaseAuth _auth;
   final GoogleSignIn _google;
 
-  /// Deletes what the other features store about a user.
-  final Future<void> Function(String userId) deleteUserData;
+  final Future<bool> Function() cleanupReady;
 
   // The plugin must be initialized exactly once, before any other call.
   late final Future<void> _googleReady = _google.initialize();
 
   @override
-  Stream<AppUser?> get user => _auth.authStateChanges().map(
+  Stream<AppUser?> get user => _auth.userChanges().map(
     (user) => user == null
         ? null
-        : (id: user.uid, email: user.email, method: _methodOf(user)),
-  );
+        : (
+            id: user.uid,
+            email: user.email,
+            method: _methodOf(user),
+            verified: user.emailVerified ||
+                (user.email == null && _methodOf(user) == SignInMethod.apple),
+          ),
+  ).distinct();
 
   @override
   Future<void> signInWithEmail(String email, String password) => _guard(
@@ -30,15 +33,52 @@ class FirebaseAuthService implements AuthService {
   );
 
   @override
-  Future<void> createAccount(String email, String password) => _guard(
-    () =>
-        _auth.createUserWithEmailAndPassword(email: email, password: password),
-  );
+  Future<void> createAccount(String email, String password) => _guard(() async {
+    if (!isValidNewPassword(password)) {
+      throw AuthFailure.weakPassword;
+    }
+    final result = await _auth.createUserWithEmailAndPassword(
+      email: email,
+      password: password,
+    );
+    await _auth.setLanguageCode('ar');
+    await result.user!.sendEmailVerification();
+  });
+
+  @override
+  Future<void> sendVerification() => _guard(() async {
+    final user = _auth.currentUser;
+    if (user == null) throw AuthFailure.invalidCredentials;
+    await _auth.setLanguageCode('ar');
+    await user.sendEmailVerification();
+  });
+
+  @override
+  Future<void> refreshSession() => _guard(() async {
+    final current = _auth.currentUser;
+    if (current == null) return;
+    try {
+      await current.getIdToken(true);
+      if (_auth.currentUser?.uid == current.uid) await current.reload();
+    } on FirebaseAuthException catch (e) {
+      if (const {'user-disabled', 'user-not-found', 'user-token-expired',
+          'invalid-user-token'}.contains(e.code) &&
+          _auth.currentUser?.uid == current.uid) {
+        await _auth.signOut();
+        return;
+      }
+      rethrow;
+    }
+  });
 
   @override
   Future<void> sendPasswordReset(String email) => _guard(() async {
     await _auth.setLanguageCode('ar');
-    await _auth.sendPasswordResetEmail(email: email);
+    try {
+      await _auth.sendPasswordResetEmail(email: email);
+    } on FirebaseAuthException catch (e) {
+      if (e.code != 'user-not-found') rethrow;
+    }
   });
 
   @override
@@ -61,12 +101,14 @@ class FirebaseAuthService implements AuthService {
 
   @override
   Future<void> deleteAccount({String? password}) => _guard(() async {
-    final user = _auth.currentUser!;
+    final user = _auth.currentUser;
+    if (user == null) throw AuthFailure.invalidCredentials;
+    String? appleCode;
     switch (_methodOf(user)) {
       case SignInMethod.email:
         await user.reauthenticateWithCredential(
           EmailAuthProvider.credential(
-            email: user.email!,
+            email: user.email ?? (throw AuthFailure.invalidCredentials),
             password: password ?? '',
           ),
         );
@@ -75,11 +117,21 @@ class FirebaseAuthService implements AuthService {
       case SignInMethod.apple:
         final result = await user.reauthenticateWithProvider(_appleProvider);
         // Apple requires its token to be revoked when an account is deleted.
-        final code = result.additionalUserInfo?.authorizationCode;
-        if (code != null) await _auth.revokeTokenWithAuthorizationCode(code);
+        appleCode = result.additionalUserInfo?.authorizationCode;
+        if (appleCode == null || appleCode.isEmpty) {
+          throw AuthFailure.appleRevocation;
+        }
     }
-    // Must come first: the database refuses a user who no longer exists.
-    await deleteUserData(user.uid);
+    if (!await cleanupReady().onError((_, _) => false)) {
+      throw AuthFailure.cleanupUnavailable;
+    }
+    if (_auth.currentUser?.uid != user.uid) {
+      throw AuthFailure.invalidCredentials;
+    }
+    if (appleCode != null) {
+      await _auth.revokeTokenWithAuthorizationCode(appleCode);
+    }
+    // Only the server's successful Auth deletion event detaches the member.
     await user.delete();
   });
 
@@ -104,28 +156,21 @@ class FirebaseAuthService implements AuthService {
   static Future<void> _guard(Future<void> Function() action) async {
     try {
       await action();
-    } on FirebaseAuthException catch (e, stack) {
-      throw _report(authFailureFromCode(e.code), e, stack);
-    } on GoogleSignInException catch (e, stack) {
-      throw _report(
-        switch (e.code) {
-          GoogleSignInExceptionCode.canceled => AuthFailure.cancelled,
-          GoogleSignInExceptionCode.clientConfigurationError ||
-          GoogleSignInExceptionCode.providerConfigurationError =>
-            AuthFailure.unavailable,
-          _ => AuthFailure.unknown,
-        },
-        e,
-        stack,
-      );
-    } catch (e, stack) {
-      throw _report(AuthFailure.unknown, e, stack);
+    } on AuthFailure {
+      rethrow;
+    } on FirebaseAuthException catch (e) {
+      throw authFailureFromCode(e.code);
+    } on GoogleSignInException catch (e) {
+      throw switch (e.code) {
+        GoogleSignInExceptionCode.canceled => AuthFailure.cancelled,
+        GoogleSignInExceptionCode.clientConfigurationError ||
+        GoogleSignInExceptionCode.providerConfigurationError =>
+          AuthFailure.unavailable,
+        _ => AuthFailure.unknown,
+      };
+    } catch (_) {
+      throw AuthFailure.unknown;
     }
-  }
-
-  static AuthFailure _report(AuthFailure failure, Object e, StackTrace stack) {
-    log('auth: ${failure.name}', error: e, stackTrace: stack);
-    return failure;
   }
 }
 

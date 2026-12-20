@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/midnight.dart';
+import '../domain/auth_service.dart' show isValidNewPassword;
 import 'auth_error_text.dart';
 import 'auth_view_model.dart';
 
@@ -292,6 +293,8 @@ class _PasswordFieldState extends State<_PasswordField> {
       enabled: !widget.busy,
       textDirection: TextDirection.ltr,
       obscureText: hidden,
+      enableSuggestions: false,
+      autocorrect: false,
       textInputAction: next ? TextInputAction.next : TextInputAction.done,
       onFieldSubmitted: next ? null : (_) => widget.submit(),
       autofillHints: [
@@ -300,7 +303,9 @@ class _PasswordFieldState extends State<_PasswordField> {
       decoration: InputDecoration(
         prefixIcon: const Icon(Icons.lock_outline),
         labelText: confirm ? 'تأكيد كلمة السر' : 'كلمة السر',
-        helperText: next ? '6 أحرف على الأقل' : null,
+        helperText: next ? passwordRequirements : null,
+        helperMaxLines: 5,
+        errorMaxLines: 5,
         suffixIcon: IconButton(
           tooltip: hidden ? 'إظهار كلمة السر' : 'إخفاء كلمة السر',
           icon: Icon(hidden ? Icons.visibility : Icons.visibility_off),
@@ -314,7 +319,7 @@ class _PasswordFieldState extends State<_PasswordField> {
         if (confirm && value != widget.match!.text) {
           return 'كلمتا السر غير متطابقتين';
         }
-        if (widget.creating && value.length < 6) return '6 أحرف على الأقل';
+        if (next && !isValidNewPassword(value)) return passwordRequirements;
         return null;
       },
     );

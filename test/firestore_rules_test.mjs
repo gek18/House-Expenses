@@ -13,6 +13,7 @@ function headers(uid) {
   const part = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
   const now = Math.floor(Date.now() / 1000);
   const claims = {
+    email_verified: uid !== 'unverified',
     sub: uid, user_id: uid, iat: now, auth_time: now, exp: now + 3600,
     iss: 'https://securetoken.google.com/demo-house', aud: 'demo-house',
   };
@@ -48,6 +49,11 @@ const join = (uid, house, code) => [
 ];
 
 before(async () => assert.equal(await commit('ali', ...create('ali', 'h1', CODE)), 200));
+
+test('unverified email cannot access invitations or join', async () => {
+  assert.equal(await read('unverified', `invites/${CODE}`), 403);
+  assert.equal(await commit('unverified', ...join('unverified', 'h1', CODE)), 403);
+});
 
 test('a housemate joins with the code and then sees the house', async () => {
   assert.equal(await read('sami', 'houses/h1'), 403);
