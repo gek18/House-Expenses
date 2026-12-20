@@ -233,6 +233,11 @@ class EmptyExpenses extends StatelessWidget {
         Icon(Icons.receipt_long_outlined, color: Midnight.muted, size: 32),
         SizedBox(height: 8),
         Text('لا توجد مصاريف بعد', style: TextStyle(color: Midnight.muted)),
+        Text(
+          'اضغط على + لإضافة مصروف، أو افتح السكان لدعوة زملائك.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Midnight.muted, fontSize: 13),
+        ),
       ],
     ),
   );

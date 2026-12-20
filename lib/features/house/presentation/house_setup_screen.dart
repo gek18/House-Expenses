@@ -91,7 +91,20 @@ class _HouseSetupScreenState extends ConsumerState<HouseSetupScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: 12,
                   children: [
-                    const Center(child: HouseMark(size: 42)),
+                    Row(
+                      children: [
+                        const HouseMark(size: 32),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Text(
+                            _joining
+                                ? 'اطلب رمز الدعوة من أحد السكان ثم أدخله هنا.'
+                                : 'أنشئ بيتك واختر عملته، ثم شارك رمز الدعوة مع السكان.',
+                            style: const TextStyle(color: Midnight.muted),
+                          ),
+                        ),
+                      ],
+                    ),
                     SegmentedButton<bool>(
                       expandedInsets: EdgeInsets.zero,
                       showSelectedIcon: false,
@@ -102,8 +115,11 @@ class _HouseSetupScreenState extends ConsumerState<HouseSetupScreen> {
                       selected: {_joining},
                       onSelectionChanged: busy
                           ? null
-                          : (selected) =>
-                                setState(() => _joining = selected.single),
+                          : (selected) => setState(() {
+                              FocusScope.of(context).unfocus();
+                              ref.invalidate(houseViewModelProvider);
+                              _joining = selected.single;
+                            }),
                     ),
                     TextFormField(
                       key: const Key('memberName'),
@@ -184,7 +200,15 @@ class _HouseSetupScreenState extends ConsumerState<HouseSetupScreen> {
                     if (action.hasError) HouseErrorText(action.error!),
                     FilledButton(
                       onPressed: busy ? null : _submit,
-                      child: Text(_joining ? 'انضمام' : 'إنشاء البيت'),
+                      child: Text(
+                        busy
+                            ? (_joining
+                                  ? 'جارٍ الانضمام…'
+                                  : 'جارٍ إنشاء البيت…')
+                            : _joining
+                            ? 'انضمام'
+                            : 'إنشاء البيت',
+                      ),
                     ),
                     if (busy)
                       const LinearProgressIndicator(

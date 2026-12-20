@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,16 +11,48 @@ import 'house_error_text.dart';
 
 /// The housemates, and the code that lets another one in.
 class HouseScreen extends ConsumerWidget {
-  const HouseScreen({required this.userId, required this.houseId, super.key});
+  const HouseScreen({
+    required this.userId,
+    required this.houseId,
+    required this.leaveReview,
+    super.key,
+  });
 
+  final Widget leaveReview;
   final String userId;
   final String houseId;
 
   Future<void> _copyCode(BuildContext context, String code) async {
-    await Clipboard.setData(ClipboardData(text: code));
+    try {
+      await Clipboard.setData(ClipboardData(text: code));
+    } on PlatformException {
+      if (context.mounted) {
+        context.notifyUser('تعذّر النسخ. استخدم زر المشاركة.');
+      }
+      return;
+    }
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('تم نسخ الرمز')));
+    context.notifyUser('تم نسخ الرمز');
+  }
+
+  Future<void> _share(BuildContext context, House house) async {
+    final box = context.findRenderObject() as RenderBox;
+    try {
+      final result = await SharePlus.instance.share(
+        ShareParams(
+          text:
+              'انضم إلى «${house.name}» في تطبيق مصاريف البيت. اختر «عندي رمز» وأدخل الرمز التالي\n${house.inviteCode}',
+          sharePositionOrigin: box.localToGlobal(Offset.zero) & box.size,
+        ),
+      );
+      if (context.mounted && result.status == ShareResultStatus.unavailable) {
+        context.notifyUser('المشاركة غير متاحة. انسخ الرمز بدلاً منها.');
+      }
+    } on Exception {
+      if (context.mounted) {
+        context.notifyUser('تعذّرت المشاركة. يمكنك نسخ الرمز.');
+      }
+    }
   }
 
   Future<void> _leave(BuildContext context, WidgetRef ref) async {
@@ -27,7 +60,8 @@ class HouseScreen extends ConsumerWidget {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('مغادرة البيت؟'),
-        content: const Text('للعودة ستحتاج إلى رمز البيت.'),
+        scrollable: true,
+        content: leaveReview,
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -104,6 +138,13 @@ class HouseScreen extends ConsumerWidget {
                                       _copyCode(context, house.inviteCode),
                                 ),
                               ],
+                            ),
+                            Builder(
+                              builder: (ctx) => TextButton.icon(
+                                onPressed: () => _share(ctx, house),
+                                icon: const Icon(Icons.share_outlined),
+                                label: const Text('مشاركة الدعوة'),
+                              ),
                             ),
                             Text(
                               '${house.currency.label} · ${house.currency.code}',

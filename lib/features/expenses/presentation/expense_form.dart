@@ -139,7 +139,12 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
     );
     if (!mounted || confirmed != true) return;
     final saved = await ref.read(actions.notifier).save(expense);
-    if (mounted && saved) Navigator.pop(context);
+    if (mounted && saved) {
+      context.notifyUser(
+        widget.original == null ? 'تمت إضافة المصروف' : 'تم تعديل المصروف',
+      );
+      Navigator.pop(context);
+    }
   }
 
   @override

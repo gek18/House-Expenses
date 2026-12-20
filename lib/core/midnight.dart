@@ -29,7 +29,64 @@ class Midnight extends ThemeExtension<Midnight> {
         );
 }
 
+final _notices = Expando<OverlayEntry>();
+
 extension MidnightContext on BuildContext {
+  void notifyUser(String message) {
+    final overlay = Overlay.of(this);
+    final previous = _notices[overlay];
+    if (previous != null) {
+      previous.remove();
+      previous.dispose();
+    }
+    late final OverlayEntry entry;
+    entry = OverlayEntry(
+      builder: (context) => Positioned(
+        left: 16,
+        right: 16,
+        top: 0,
+        child: IgnorePointer(
+          child: SafeArea(
+            child: Center(
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: 1),
+                duration: const Duration(seconds: 2),
+                onEnd: () {
+                  if (_notices[overlay] == entry) {
+                    _notices[overlay] = null;
+                    entry.remove();
+                    entry.dispose();
+                  }
+                },
+                builder: (_, value, child) => Opacity(
+                  opacity: ((1 - value) * 6).clamp(0, 1),
+                  child: child,
+                ),
+                child: Material(
+                  color: context.ink.tile,
+                  borderRadius: Midnight.small,
+                  elevation: 4,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Text(message, textAlign: TextAlign.center),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    _notices[overlay] = entry;
+    overlay.insert(entry);
+  }
+
   Midnight get ink => Theme.of(this).extension<Midnight>()!;
 }
 

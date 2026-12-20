@@ -5,6 +5,7 @@ import '../../../core/currency.dart';
 import '../domain/expense.dart';
 import '../../../core/midnight.dart';
 import 'dashboard.dart';
+import 'expense_list.dart';
 import 'house_dock.dart';
 import 'expenses_view_model.dart';
 import 'expense_form.dart';
@@ -75,9 +76,10 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     final removed = await ref
         .read(expenseActionsProvider(scope).notifier)
         .remove(e);
-    if (mounted && !removed) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('تعذر حذف المصروف')));
+    if (mounted) {
+      context.notifyUser(
+        removed ? 'تم حذف المصروف' : 'تعذر حذف المصروف. حاول مجدداً',
+      );
     }
   }
 
@@ -248,21 +250,13 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                                   ),
                                 ),
                               ),
-                              data: (items) => items.isEmpty
-                                  ? const Center(child: EmptyExpenses())
-                                  : ListView.separated(
-                                      key: ValueKey(month),
-                                      padding: const EdgeInsets.fromLTRB(
-                                        16,
-                                        0,
-                                        16,
-                                        12,
-                                      ),
-                                      itemCount: items.length,
-                                      separatorBuilder: (_, _) =>
-                                          const Divider(height: 1),
-                                      itemBuilder: (_, i) => row(items[i]),
-                                    ),
+                              data: (items) => ExpenseList(
+                                key: ValueKey(month),
+                                items: items,
+                                userId: widget.payerId,
+                                members: widget.members,
+                                row: row,
+                              ),
                             ),
                     },
                   ),

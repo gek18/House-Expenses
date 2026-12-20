@@ -6,6 +6,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
+import 'core/launch_screen.dart';
 import 'core/midnight.dart';
 import 'features/auth/data/firebase_auth_service.dart';
 import 'features/auth/presentation/auth_view_model.dart';
@@ -26,24 +27,60 @@ class _Startup extends StatefulWidget {
   State<_Startup> createState() => _StartupState();
 }
 
-class _StartupState extends State<_Startup> {
-  // Run platform initialization alongside the first frame.
-  Future<Widget> _app = _load();
+class _StartupState extends State<_Startup> with SingleTickerProviderStateMixin {
+  late final AnimationController _progress;
+  bool _markPainted = false;
 
-  static Future<Widget> _load() async {
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
+  @override
+  void initState() {
+    super.initState();
+    _progress = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 500),
     );
-    return composeApp();
+    // Initialize Firebase in parallel, but finish the mark before transitioning.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (MediaQuery.disableAnimationsOf(context)) {
+        // The first frame already painted the static, complete mark.
+        _progress.value = 1.0;
+        setState(() => _markPainted = true);
+      } else {
+        _progress.forward().then<void>((_) {
+          // The last tick precedes painting, even when Firebase is ready.
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) setState(() => _markPainted = true);
+          });
+        });
+      }
+    });
   }
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<Widget>(
+  void dispose() {
+    _progress.dispose();
+    super.dispose();
+  }
+
+  // Run platform initialization alongside the first frame.
+  Future<void> _app = _load();
+  Widget? _readyApp;
+
+  static Future<void> _load() async {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<void>(
     future: _app,
     builder: (context, snapshot) {
-      if (snapshot.hasData) return snapshot.requireData;
-      if (snapshot.hasError &&
-          snapshot.connectionState == ConnectionState.done) {
+      if (!_markPainted ||
+          snapshot.connectionState != ConnectionState.done) {
+        return LaunchScreen(_progress);
+      }
+      if (snapshot.hasError) {
         return MaterialApp(
           debugShowCheckedModeBanner: false,
           theme: midnightTheme,
@@ -67,16 +104,13 @@ class _StartupState extends State<_Startup> {
           ),
         );
       }
-      return const ColoredBox(
-        color: Midnight.background,
-        child: Center(child: HouseMark(size: 52)),
-      );
+      return _readyApp ??= composeApp(launch: _progress);
     },
   );
 }
 
 /// The app with its real services. Firebase must be initialized first.
-Widget composeApp() {
+Widget composeApp({Animation<double>? launch}) {
   late final houses = FirestoreHouseRepository(FirebaseFirestore.instance);
   return ProviderScope(
     overrides: [
@@ -92,6 +126,6 @@ Widget composeApp() {
         (ref) => FirestoreExpenseRepository(FirebaseFirestore.instance),
       ),
     ],
-    child: const HouseExpensesApp(),
+    child: HouseExpensesApp(launch: launch),
   );
 }
