@@ -137,9 +137,15 @@ class _AuthFormState extends ConsumerState<_AuthForm> {
         'أدخل بريد حسابك لنرسل لك رابطاً لاختيار كلمة سر جديدة.',
         'إرسال رابط الاستعادة',
       ),
-      _Step.login => ('مصاريف البيت', '', 'تسجيل الدخول'),
+      _Step.login => ('حساب المصاريف صار أسهل', '', 'تسجيل الدخول'),
       _Step.sent => throw StateError('Confirmation has no form'),
     };
+    final heading = Text(
+      title,
+      textAlign: TextAlign.center,
+      style: Theme.of(context).textTheme.headlineMedium,
+      maxLines: login ? 1 : null,
+    );
     return Form(
       key: _form,
       child: AutofillGroup(
@@ -159,17 +165,15 @@ class _AuthFormState extends ConsumerState<_AuthForm> {
               ),
             Semantics(
               header: true,
-              child: Text(
-                title,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.headlineMedium,
-              ),
+              child: login
+                  ? FittedBox(fit: BoxFit.scaleDown, child: heading)
+                  : heading,
             ),
             if (!login)
               Text(
                 subtitle,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Midnight.muted),
+                style: TextStyle(color: context.ink.secondary),
               ),
             TextFormField(
               controller: widget.email,
@@ -349,10 +353,10 @@ class _ResetConfirmation extends StatelessWidget {
         textDirection: TextDirection.ltr,
         textAlign: TextAlign.center,
       ),
-      const Text(
+      Text(
         'إذا كان هذا البريد مسجّلاً، ستصلك رسالة برابط تغيير كلمة السر. تفقّد مجلد الرسائل غير المرغوب فيها أيضاً.',
         textAlign: TextAlign.center,
-        style: TextStyle(color: Midnight.muted),
+        style: TextStyle(color: context.ink.secondary),
       ),
       FilledButton(
         onPressed: back,

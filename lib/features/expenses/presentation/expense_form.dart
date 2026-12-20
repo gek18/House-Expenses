@@ -103,7 +103,7 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
             Text(
               expense.description,
               style: Theme.of(context).textTheme.titleMedium
-                  ?.copyWith(color: Midnight.accent),
+                  ?.copyWith(color: context.ink.highlight),
             ),
             Text(
               MaterialLocalizations.of(context).formatMediumDate(expense.date),
@@ -121,7 +121,7 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
             Text(
               'يرجع لك ${_money(expense.reimbursable)}',
               style: Theme.of(context).textTheme.titleMedium
-                  ?.copyWith(color: Midnight.accent),
+                  ?.copyWith(color: context.ink.highlight),
             ),
           ],
         ),
@@ -171,9 +171,9 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
                       children: [
                         Row(
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.person_outline,
-                              color: Midnight.accent,
+                              color: context.ink.highlight,
                             ),
                             const SizedBox(width: 8),
                             Expanded(
@@ -197,8 +197,8 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
                           decoration: InputDecoration(
                             labelText: 'المبلغ (${widget.currency.code})',
                             suffixText: widget.currency.symbol,
-                            suffixStyle: const TextStyle(
-                              color: Midnight.accent,
+                            suffixStyle: TextStyle(
+                              color: context.ink.highlight,
                               fontWeight: FontWeight.bold,
                             ),
                             hintText: decimalAmount(0, widget.currency),
@@ -227,9 +227,9 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
                         ),
                         ListTile(
                           contentPadding: EdgeInsets.zero,
-                          leading: const Icon(
+                          leading: Icon(
                             Icons.calendar_today_outlined,
-                            color: Midnight.accent,
+                            color: context.ink.highlight,
                           ),
                           title: const Text('تاريخ المصروف'),
                           subtitle: Text(
@@ -254,7 +254,7 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
                             shape: const RoundedRectangleBorder(
                               borderRadius: Midnight.small,
                             ),
-                            activeColor: Midnight.accent,
+                            activeColor: context.ink.highlight,
                             value: draft.selected.contains(id),
                             title: Text(_name(id)),
                             onChanged: (checked) =>

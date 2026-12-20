@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/currency.dart';
 import '../domain/expense.dart';
 import '../../../core/midnight.dart';
+import '../../../core/settings.dart';
 import 'dashboard.dart';
 import 'expense_list.dart';
 import 'house_dock.dart';
@@ -91,7 +92,6 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     final actions = ref.watch(expenseActionsProvider(scope).notifier);
     final busy = ref.watch(expenseActionsProvider(scope)).isLoading;
     final local = MaterialLocalizations.of(context);
-    final owner = widget.members[widget.payerId] ?? '';
     Widget row(Expense e) {
       final mine = actions.owns(e);
       return ExpenseRow(
@@ -153,26 +153,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                             ),
                           ),
                         ),
-                        Tooltip(
-                          message: 'حسابي',
-                          child: Pressable(
-                            onTap: widget.onOpenAccount,
-                            child: Center(
-                              child: CircleAvatar(
-                                radius: 19,
-                                backgroundColor: context.ink.tile,
-                                foregroundColor: Midnight.white,
-                                child: Text(
-                                  owner.isEmpty ? '؟' : owner.characters.first,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 19,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
+                        SettingsButton(onAccount: widget.onOpenAccount),
                       ],
                     ),
                   ),

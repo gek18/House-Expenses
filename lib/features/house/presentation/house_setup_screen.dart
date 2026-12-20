@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/midnight.dart';
+import '../../../core/settings.dart';
 
 import '../../../core/currency.dart';
 import 'currency_picker.dart';
@@ -71,11 +72,7 @@ class _HouseSetupScreenState extends ConsumerState<HouseSetupScreen> {
       appBar: AppBar(
         title: const Text('بيتك'),
         actions: [
-          IconButton(
-            tooltip: 'حسابي',
-            icon: const Icon(Icons.account_circle_outlined),
-            onPressed: widget.onOpenAccount,
-          ),
+          SettingsButton(onAccount: widget.onOpenAccount),
         ],
       ),
       body: SafeArea(
@@ -100,7 +97,7 @@ class _HouseSetupScreenState extends ConsumerState<HouseSetupScreen> {
                             _joining
                                 ? 'اطلب رمز الدعوة من أحد السكان ثم أدخله هنا.'
                                 : 'أنشئ بيتك واختر عملته، ثم شارك رمز الدعوة مع السكان.',
-                            style: const TextStyle(color: Midnight.muted),
+                            style: TextStyle(color: context.ink.secondary),
                           ),
                         ),
                       ],

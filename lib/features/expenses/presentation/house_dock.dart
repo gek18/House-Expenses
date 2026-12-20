@@ -21,7 +21,7 @@ class HouseDock extends StatelessWidget {
   Widget build(BuildContext context) {
     Widget entry(String label, IconData icon, HousePage? target) {
       final active = page == target;
-      final color = active ? Midnight.accent : Midnight.white;
+      final color = active ? context.ink.highlight : context.ink.text;
       final button = Pressable(
         selected: active,
         onTap: target == null ? onHouse : () => select(target),

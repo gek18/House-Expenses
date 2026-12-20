@@ -78,7 +78,7 @@ class MonthlyAccountsView extends ConsumerWidget {
                       Text(
                         _balance(me.balance, mine: true),
                         style: theme.textTheme.titleLarge?.copyWith(
-                          color: Midnight.accent,
+                          color: context.ink.highlight,
                         ),
                       ),
                       Text(
@@ -132,7 +132,7 @@ class MonthlyAccountsView extends ConsumerWidget {
       key: ValueKey(id),
       leading: CircleAvatar(
         backgroundColor: context.ink.tile,
-        foregroundColor: Midnight.white,
+        foregroundColor: context.ink.text,
         child: Text(model.name(id).characters.first),
       ),
       title: Text(model.name(id)),

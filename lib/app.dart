@@ -1,6 +1,8 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'core/appearance.dart';
 import 'core/launch_screen.dart';
 import 'core/midnight.dart';
 import 'features/auth/presentation/account_screen.dart';
@@ -12,16 +14,24 @@ import 'features/house/presentation/house_gate.dart';
 import 'features/house/presentation/house_screen.dart';
 
 /// The only place that knows more than one feature.
-class HouseExpensesApp extends StatelessWidget {
+class HouseExpensesApp extends ConsumerWidget {
   const HouseExpensesApp({super.key, this.launch});
 
   final Animation<double>? launch;
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  Widget build(BuildContext context, WidgetRef ref) => MaterialApp(
     title: 'مصاريف البيت',
     debugShowCheckedModeBanner: false,
-    theme: midnightTheme,
+    theme: ivoryTheme,
+    darkTheme: midnightTheme,
+    themeMode: ref.watch(appearanceProvider),
+    builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+      value: Theme.of(context).brightness == Brightness.dark
+          ? SystemUiOverlayStyle.light
+          : SystemUiOverlayStyle.dark,
+      child: child!,
+    ),
     locale: const Locale('ar'),
     supportedLocales: const [Locale('ar')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,

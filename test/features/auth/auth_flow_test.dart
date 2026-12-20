@@ -133,7 +133,9 @@ void main() {
   testWidgets('deleting the account asks for the password', (tester) async {
     final auth = FakeAuthService(emailUser);
     await pumpApp(tester, auth);
-    await tester.tap(find.byTooltip('حسابي'));
+    await tester.tap(find.byTooltip('الإعدادات'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('الحساب'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('حذف الحساب'));

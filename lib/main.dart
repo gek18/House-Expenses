@@ -6,6 +6,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
+import 'core/appearance.dart';
 import 'core/launch_screen.dart';
 import 'core/midnight.dart';
 import 'features/auth/data/firebase_auth_service.dart';
@@ -63,17 +64,19 @@ class _StartupState extends State<_Startup> with SingleTickerProviderStateMixin 
   }
 
   // Run platform initialization alongside the first frame.
-  Future<void> _app = _load();
+  Future<ThemeMode> _app = _load();
   Widget? _readyApp;
 
-  static Future<void> _load() async {
+  static Future<ThemeMode> _load() async {
+    final mode = loadAppearance();
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
+    return mode;
   }
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<void>(
+  Widget build(BuildContext context) => FutureBuilder<ThemeMode>(
     future: _app,
     builder: (context, snapshot) {
       if (!_markPainted ||
@@ -104,16 +107,23 @@ class _StartupState extends State<_Startup> with SingleTickerProviderStateMixin 
           ),
         );
       }
-      return _readyApp ??= composeApp(launch: _progress);
+      return _readyApp ??= composeApp(
+        launch: _progress,
+        appearance: snapshot.requireData,
+      );
     },
   );
 }
 
 /// The app with its real services. Firebase must be initialized first.
-Widget composeApp({Animation<double>? launch}) {
+Widget composeApp({
+  Animation<double>? launch,
+  ThemeMode appearance = ThemeMode.system,
+}) {
   late final houses = FirestoreHouseRepository(FirebaseFirestore.instance);
   return ProviderScope(
     overrides: [
+      initialAppearanceProvider.overrideWithValue(appearance),
       authServiceProvider.overrideWithValue(
         FirebaseAuthService(
           FirebaseAuth.instance,

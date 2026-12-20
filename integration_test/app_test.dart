@@ -84,7 +84,8 @@ void main() {
     }
 
     Future<void> signOut() async {
-      await tap(find.byTooltip('حسابي'));
+      await tap(find.byTooltip('الإعدادات'));
+      await tap(find.text('الحساب'));
       await tap(find.text('تسجيل الخروج'));
       await waitFor(find.text('نسيت كلمة السر؟'));
     }
@@ -175,7 +176,8 @@ void main() {
     await tap(find.text('حذف'));
     await waitFor(find.text('لا توجد مصاريف بعد'));
     // Ahmad deletes the account: a wrong password must not do it.
-    await tap(find.byTooltip('حسابي'));
+    await tap(find.byTooltip('الإعدادات'));
+    await tap(find.text('الحساب'));
     await tap(find.text('حذف الحساب'));
     await type(find.byType(TextField), 'wrong-password');
     await tap(find.text('حذف نهائي'));

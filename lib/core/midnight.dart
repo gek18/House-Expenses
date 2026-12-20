@@ -3,6 +3,11 @@ import 'package:material_ui/material_ui.dart';
 
 class Midnight extends ThemeExtension<Midnight> {
   const Midnight({
+    this.canvas = background,
+    this.text = white,
+    this.secondary = muted,
+    this.border = line,
+    this.highlight = accent,
     this.panel = const Color(0xff1b1b1e),
     this.tile = const Color(0xff242427),
   });
@@ -15,15 +20,37 @@ class Midnight extends ThemeExtension<Midnight> {
   static const small = BorderRadius.all(Radius.circular(12));
   static const dock = BorderRadius.all(Radius.circular(30));
   static const speed = Duration(milliseconds: 140);
-  final Color panel, tile;
+  static const ivory = Midnight(
+    canvas: Color(0xfffffcf3),
+    panel: Color(0xfff6f1e6),
+    tile: Color(0xffece6da),
+    text: background,
+    secondary: Color(0xff615e57),
+    border: Color(0xffcfc8ba),
+    highlight: Color(0xffaa4900),
+  );
+  final Color canvas, text, secondary, border, highlight, panel, tile;
 
   @override
   Midnight copyWith({Color? panel, Color? tile}) =>
-      Midnight(panel: panel ?? this.panel, tile: tile ?? this.tile);
+      Midnight(
+        canvas: canvas,
+        text: text,
+        secondary: secondary,
+        border: border,
+        highlight: highlight,
+        panel: panel ?? this.panel,
+        tile: tile ?? this.tile,
+      );
   @override
   Midnight lerp(Midnight? other, double t) => other == null
       ? this
       : Midnight(
+          canvas: Color.lerp(canvas, other.canvas, t)!,
+          text: Color.lerp(text, other.text, t)!,
+          secondary: Color.lerp(secondary, other.secondary, t)!,
+          border: Color.lerp(border, other.border, t)!,
+          highlight: Color.lerp(highlight, other.highlight, t)!,
           panel: Color.lerp(panel, other.panel, t)!,
           tile: Color.lerp(tile, other.tile, t)!,
         );
@@ -90,44 +117,46 @@ extension MidnightContext on BuildContext {
   Midnight get ink => Theme.of(this).extension<Midnight>()!;
 }
 
-final midnightTheme = _theme();
-ThemeData _theme() {
-  const colors = Midnight();
+final midnightTheme = _theme(const Midnight(), Brightness.dark);
+final ivoryTheme = _theme(Midnight.ivory, Brightness.light);
+
+ThemeData _theme(Midnight colors, Brightness brightness) {
+  final dark = brightness == Brightness.dark;
   const shape = RoundedRectangleBorder(borderRadius: Midnight.small);
-  const border = OutlineInputBorder(
+  final border = OutlineInputBorder(
     borderRadius: Midnight.small,
-    borderSide: BorderSide(color: Midnight.line),
+    borderSide: BorderSide(color: colors.border),
   );
   final scheme =
       ColorScheme.fromSeed(
         seedColor: Midnight.accent,
-        brightness: Brightness.dark,
+        brightness: brightness,
       ).copyWith(
-        primary: Midnight.accent,
-        onPrimary: Midnight.background,
-        secondary: Midnight.accent,
-        onSecondary: Midnight.background,
+        primary: colors.highlight,
+        onPrimary: colors.canvas,
+        secondary: colors.highlight,
+        onSecondary: colors.canvas,
         primaryContainer: colors.panel,
-        onPrimaryContainer: Midnight.white,
-        secondaryContainer: const Color(0xff492710),
-        onSecondaryContainer: const Color(0xffffb478),
-        surface: Midnight.background,
-        onSurface: Midnight.white,
-        onSurfaceVariant: Midnight.muted,
+        onPrimaryContainer: colors.text,
+        secondaryContainer: dark ? const Color(0xff492710) : const Color(0xffffe3ca),
+        onSecondaryContainer: dark ? const Color(0xffffb478) : colors.highlight,
+        surface: colors.canvas,
+        onSurface: colors.text,
+        onSurfaceVariant: colors.secondary,
         surfaceContainer: colors.panel,
         surfaceContainerLow: colors.panel,
         surfaceContainerHigh: colors.panel,
         surfaceContainerHighest: colors.tile,
         surfaceTint: Colors.transparent,
-        outline: Midnight.line,
-        outlineVariant: Midnight.line,
+        outline: colors.border,
+        outlineVariant: colors.border,
       );
   final base = ThemeData(
     colorScheme: scheme,
     fontFamily: 'Plex',
-    extensions: const [colors],
+    extensions: [colors],
     splashFactory: NoSplash.splashFactory,
-    scaffoldBackgroundColor: Midnight.background,
+    scaffoldBackgroundColor: colors.canvas,
   );
   final type = base.textTheme;
   return base.copyWith(
@@ -143,19 +172,19 @@ ThemeData _theme() {
         fontSize: 16,
       ),
     ),
-    appBarTheme: const AppBarThemeData(
-      systemOverlayStyle: SystemUiOverlayStyle.light,
-      backgroundColor: Midnight.background,
+    appBarTheme: AppBarThemeData(
+      systemOverlayStyle: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      backgroundColor: colors.canvas,
       scrolledUnderElevation: 0,
       centerTitle: false,
       titleTextStyle: TextStyle(
         fontFamily: 'Plex',
         fontWeight: FontWeight.w700,
         fontSize: 22,
-        color: Midnight.white,
+        color: colors.text,
       ),
     ),
-    dividerTheme: const DividerThemeData(color: Midnight.line, thickness: 0.7),
+    dividerTheme: DividerThemeData(color: colors.border, thickness: 0.7),
     cardTheme: CardThemeData(
       elevation: 0,
       color: colors.panel,
@@ -193,7 +222,7 @@ ThemeData _theme() {
       style: OutlinedButton.styleFrom(
         minimumSize: const Size(48, 52),
         shape: shape,
-        foregroundColor: Midnight.white,
+        foregroundColor: colors.text,
         backgroundColor: colors.panel,
       ),
     ),
@@ -203,7 +232,7 @@ ThemeData _theme() {
         foregroundColor: WidgetStateProperty.resolveWith(
           (s) => s.contains(WidgetState.selected)
               ? Midnight.background
-              : Midnight.white,
+              : colors.text,
         ),
         backgroundColor: WidgetStateProperty.resolveWith(
           (s) =>
@@ -211,17 +240,17 @@ ThemeData _theme() {
         ),
       ),
     ),
-    listTileTheme: const ListTileThemeData(
-      iconColor: Midnight.muted,
+    listTileTheme: ListTileThemeData(
+      iconColor: colors.secondary,
       subtitleTextStyle: TextStyle(
         fontFamily: 'Plex',
-        color: Midnight.muted,
+        color: colors.secondary,
         fontSize: 14,
       ),
     ),
-    expansionTileTheme: const ExpansionTileThemeData(
-      iconColor: Midnight.accent,
-      collapsedIconColor: Midnight.muted,
+    expansionTileTheme: ExpansionTileThemeData(
+      iconColor: colors.highlight,
+      collapsedIconColor: colors.secondary,
     ),
   );
 }
@@ -319,29 +348,33 @@ class VillaArt extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DecoratedBox(
     position: DecorationPosition.foreground,
-    decoration: const BoxDecoration(
+    decoration: BoxDecoration(
       gradient: LinearGradient(
-        colors: [Color(0x000b0b0d), Midnight.background],
+        colors: [context.ink.canvas.withAlpha(0), context.ink.canvas],
         stops: [.68, 1],
       ),
     ),
     child: DecoratedBox(
       position: DecorationPosition.foreground,
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            Midnight.background,
+            context.ink.canvas,
             Colors.transparent,
             Colors.transparent,
-            Midnight.background,
+            context.ink.canvas,
           ],
           stops: [0, .055, .9, 1],
         ),
       ),
       child: Image.asset(
         'assets/villa.png',
+        color: Theme.of(context).brightness == Brightness.light
+            ? context.ink.canvas
+            : null,
+        colorBlendMode: BlendMode.difference,
         cacheWidth:
             (MediaQuery.sizeOf(context).width.clamp(0, 680) *
                     .59 *

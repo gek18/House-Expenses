@@ -73,8 +73,8 @@ class _ExpenseListState extends State<ExpenseList> {
                   icon: Icon(
                     Icons.tune,
                     color: _filter == ExpenseFilter.all
-                        ? Midnight.white
-                        : Midnight.accent,
+                        ? context.ink.text
+                        : context.ink.highlight,
                   ),
                   itemBuilder: (_) => [
                     for (final option in ExpenseFilter.values)

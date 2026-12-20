@@ -114,9 +114,9 @@ class HouseScreen extends ConsumerWidget {
                           children: [
                             const HouseMark(size: 42),
                             const SizedBox(height: 10),
-                            const Text(
+                            Text(
                               'رمز الدعوة',
-                              style: TextStyle(color: Midnight.muted),
+                              style: TextStyle(color: context.ink.secondary),
                             ),
                             Wrap(
                               crossAxisAlignment: WrapCrossAlignment.center,
@@ -132,7 +132,7 @@ class HouseScreen extends ConsumerWidget {
                                 ),
                                 IconButton(
                                   tooltip: 'نسخ الرمز',
-                                  color: Midnight.accent,
+                                  color: context.ink.highlight,
                                   icon: const Icon(Icons.copy),
                                   onPressed: () =>
                                       _copyCode(context, house.inviteCode),
@@ -148,7 +148,7 @@ class HouseScreen extends ConsumerWidget {
                             ),
                             Text(
                               '${house.currency.label} · ${house.currency.code}',
-                              style: const TextStyle(color: Midnight.muted),
+                              style: TextStyle(color: context.ink.secondary),
                             ),
                           ],
                         ),
@@ -163,8 +163,8 @@ class HouseScreen extends ConsumerWidget {
                           leading: CircleAvatar(
                             backgroundColor: context.ink.tile,
                             foregroundColor: member.id == userId
-                                ? Midnight.accent
-                                : Midnight.white,
+                                ? context.ink.highlight
+                                : context.ink.text,
                             child: Text(
                               member.name.isEmpty
                                   ? '؟'

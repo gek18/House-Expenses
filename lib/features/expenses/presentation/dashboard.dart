@@ -113,7 +113,7 @@ class Dashboard extends ConsumerWidget {
                 color: context.ink.panel,
                 borderRadius: BorderRadius.circular(15),
                 border: Border.all(
-                  color: Midnight.muted.withValues(alpha: .46),
+                  color: context.ink.secondary.withValues(alpha: .46),
                   width: .7,
                 ),
               ),
@@ -153,8 +153,8 @@ class Dashboard extends ConsumerWidget {
                                   fontSize: 21,
                                   fontWeight: FontWeight.w700,
                                   color: highlight
-                                      ? Midnight.accent
-                                      : Midnight.white,
+                                      ? context.ink.highlight
+                                      : context.ink.text,
                                 ),
                               ),
                             ),
@@ -225,18 +225,18 @@ class Dashboard extends ConsumerWidget {
 class EmptyExpenses extends StatelessWidget {
   const EmptyExpenses({super.key});
   @override
-  Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.symmetric(vertical: 24),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 24),
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Icons.receipt_long_outlined, color: Midnight.muted, size: 32),
+        Icon(Icons.receipt_long_outlined, color: context.ink.secondary, size: 32),
         SizedBox(height: 8),
-        Text('لا توجد مصاريف بعد', style: TextStyle(color: Midnight.muted)),
+        Text('لا توجد مصاريف بعد', style: TextStyle(color: context.ink.secondary)),
         Text(
           'اضغط على + لإضافة مصروف، أو افتح السكان لدعوة زملائك.',
           textAlign: TextAlign.center,
-          style: TextStyle(color: Midnight.muted, fontSize: 13),
+          style: TextStyle(color: context.ink.secondary, fontSize: 13),
         ),
       ],
     ),
@@ -285,7 +285,7 @@ class ExpenseRow extends StatelessWidget {
         ),
         Text(
           'دفع $payer',
-          style: const TextStyle(fontSize: 14, color: Midnight.muted),
+          style: TextStyle(fontSize: 14, color: context.ink.secondary),
         ),
         if (detailed)
           Text(
@@ -311,7 +311,7 @@ class ExpenseRow extends StatelessWidget {
               border: Border.all(color: context.ink.tile),
               borderRadius: Midnight.small,
             ),
-            child: Icon(_icon, size: 25, color: Midnight.accent),
+            child: Icon(_icon, size: 25, color: context.ink.highlight),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -341,7 +341,7 @@ class ExpenseRow extends StatelessWidget {
             ),
           ),
           if (detailed && onEdit != null)
-            const Icon(Icons.more_vert, color: Midnight.muted),
+            Icon(Icons.more_vert, color: context.ink.secondary),
         ],
       ),
     );

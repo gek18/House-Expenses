@@ -23,8 +23,8 @@ class LeaveReview extends ConsumerWidget {
       children: [
         Text(
           MaterialLocalizations.of(context).formatMonthYear(month),
-          style: const TextStyle(
-            color: Midnight.accent,
+          style: TextStyle(
+            color: context.ink.highlight,
             fontWeight: FontWeight.bold,
           ),
         ),
@@ -49,9 +49,9 @@ class LeaveReview extends ConsumerWidget {
                         ? 'دفعت عن ${model.name(item.participant)} ${displayAmount(item.amount, currency)}'
                         : 'دفع عنك ${model.name(item.payer)} ${displayAmount(item.amount, currency)}',
                   ),
-                const Text(
+                Text(
                   'هذه المبالغ لا تشمل أي تسديدات تمت بينكم.',
-                  style: TextStyle(color: Midnight.muted),
+                  style: TextStyle(color: context.ink.secondary),
                 ),
               ],
             );

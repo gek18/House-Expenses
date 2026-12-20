@@ -114,7 +114,7 @@ class AccountScreen extends ConsumerWidget {
                           SignInMethod.google => 'Google',
                           SignInMethod.apple => 'Apple',
                           SignInMethod.email => 'البريد الإلكتروني',
-                        }, style: const TextStyle(color: Midnight.muted)),
+                        }, style: TextStyle(color: context.ink.secondary)),
                       ],
                     ),
                   ),
