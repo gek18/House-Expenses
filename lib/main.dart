@@ -128,11 +128,15 @@ Widget composeApp({
         FirebaseAuthService(
           FirebaseAuth.instance,
           GoogleSignIn.instance,
-          cleanupReady: () async {
-            final config = await FirebaseFirestore.instance
-                .doc('system/accountDeletion')
-                .get(const GetOptions(source: Source.server));
-            return config.data()?['enabled'] == true;
+          requestCleanup: (uid) async {
+            final db = FirebaseFirestore.instance;
+            // Offline writes must not let Auth deletion race ahead of the queue.
+            await db.runTransaction<void>((tx) async {
+              tx.set(db.collection('accountCleanup').doc(uid), {
+                'requestedAt': FieldValue.serverTimestamp(),
+                'nextCheckAt': FieldValue.serverTimestamp(),
+              });
+            });
           },
         ),
       ),

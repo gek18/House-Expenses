@@ -45,7 +45,11 @@ app.*.map.json
 /android/app/release
 
 # FVM Version Cache
-/functions/node_modules/
+/tools/account-cleanup/node_modules/
+gha-creds-*.json
+/tools/account-cleanup/*.json
+!/tools/account-cleanup/package.json
+!/tools/account-cleanup/package-lock.json
 .fvm/
 # Local Firebase configuration and credentials
 /android/app/google-services.json

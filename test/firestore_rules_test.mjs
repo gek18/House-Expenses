@@ -14,7 +14,7 @@ function headers(uid) {
   const now = Math.floor(Date.now() / 1000);
   const claims = {
     email_verified: uid !== 'unverified',
-    sub: uid, user_id: uid, iat: now, auth_time: now, exp: now + 3600,
+    sub: uid, user_id: uid, iat: now, auth_time: uid === 'stale' ? now - 600 : now, exp: now + 3600,
     iss: 'https://securetoken.google.com/demo-house', aud: 'demo-house',
   };
   return { Authorization: `Bearer ${part({ alg: 'none', typ: 'JWT' })}.${part(claims)}.` };
@@ -53,6 +53,21 @@ before(async () => assert.equal(await commit('ali', ...create('ali', 'h1', CODE)
 test('unverified email cannot access invitations or join', async () => {
   assert.equal(await read('unverified', `invites/${CODE}`), 403);
   assert.equal(await commit('unverified', ...join('unverified', 'h1', CODE)), 403);
+});
+
+test('cleanup requests require recent authentication and cannot target others', async () => {
+  const request = uid => ({
+    ...set(`accountCleanup/${uid}`, {}),
+    updateTransforms: ['requestedAt', 'nextCheckAt'].map(fieldPath => ({
+      fieldPath, setToServerValue: 'REQUEST_TIME',
+    })),
+  });
+  assert.equal(await commit('stale', request('stale')), 403);
+  assert.equal(await commit('ali', request('unverified')), 403);
+  assert.equal(await commit('unverified', request('unverified')), 200);
+  assert.equal(await read('ali', 'accountCleanup/unverified'), 403);
+  assert.equal(await commit('ali', remove('accountCleanup/unverified')), 403);
+  assert.equal(await commit('ali', set('deletedSessions/ali', {})), 403);
 });
 
 test('a housemate joins with the code and then sees the house', async () => {

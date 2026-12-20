@@ -1,0 +1,42 @@
+name: Weekly account cleanup
+
+on:
+  schedule:
+    - cron: '17 0 * * 0' # Sunday 03:17 in Türkiye
+
+permissions: {}
+
+concurrency:
+  group: weekly-account-cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    if: >-
+      github.repository_id == '1503666940' &&
+      github.ref == 'refs/heads/main' &&
+      vars.ACCOUNT_CLEANUP_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: tools/account-cleanup
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/account-cleanup
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          project_id: house-expenses-app
+          workload_identity_provider: projects/1006077714306/locations/global/workloadIdentityPools/house-cleanup/providers/github
+          service_account: house-cleanup@house-expenses-app.iam.gserviceaccount.com
+      - run: node index.js --once --production

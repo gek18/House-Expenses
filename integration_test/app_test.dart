@@ -1,5 +1,5 @@
-// Requires local Auth, Firestore and Functions emulators with the cleanup
-// readiness document seeded in the local Firestore instance only.
+// Requires local Auth and Firestore emulators plus tools/account-cleanup
+// running in watch mode against both local emulators.
 import 'dart:convert';
 import 'dart:io';
 

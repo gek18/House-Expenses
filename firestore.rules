@@ -1,16 +1,28 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function currentSession() {
+      let pending = /databases/$(database)/documents/accountCleanup/$(request.auth.uid);
+      return !exists(pending) ||
+        request.auth.token.iat * 1000 > get(pending).data.requestedAt.toMillis();
+    }
     function signedIn() {
       return request.auth != null
         && (request.auth.token.get('email_verified', false) == true
           || (request.auth.token.get('email', null) == null
             && request.auth.token.firebase.sign_in_provider == 'apple.com'))
-        && !exists(/databases/$(database)/documents/deletedSessions/$(request.auth.uid));
+        && !exists(/databases/$(database)/documents/deletedSessions/$(request.auth.uid))
+        && currentSession();
     }
-    // Only an administrator can enable cleanup after the trigger is deployed.
-    match /system/accountDeletion {
-      allow get: if request.auth != null;
+    // The client can only signal its own intent. No client can perform
+    // privileged cleanup. The worker independently checks Firebase Auth.
+    match /accountCleanup/{uid} {
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.auth.token.auth_time > request.time.toMillis() / 1000 - 300
+        && !exists(/databases/$(database)/documents/deletedSessions/$(uid))
+        && request.resource.data.keys().hasOnly(['requestedAt', 'nextCheckAt'])
+        && request.resource.data.nextCheckAt == request.time
+        && request.resource.data.requestedAt == request.time;
     }
     function house(houseId) {
       return /databases/$(database)/documents/houses/$(houseId);

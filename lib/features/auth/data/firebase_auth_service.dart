@@ -4,12 +4,12 @@ import 'package:google_sign_in/google_sign_in.dart';
 import '../domain/auth_service.dart';
 
 class FirebaseAuthService implements AuthService {
-  FirebaseAuthService(this._auth, this._google, {required this.cleanupReady});
+  FirebaseAuthService(this._auth, this._google, {required this.requestCleanup});
 
   final FirebaseAuth _auth;
   final GoogleSignIn _google;
 
-  final Future<bool> Function() cleanupReady;
+  final Future<void> Function(String uid) requestCleanup;
 
   // The plugin must be initialized exactly once, before any other call.
   late final Future<void> _googleReady = _google.initialize();
@@ -122,17 +122,33 @@ class FirebaseAuthService implements AuthService {
           throw AuthFailure.appleRevocation;
         }
     }
-    if (!await cleanupReady().onError((_, _) => false)) {
+    if (_auth.currentUser?.uid != user.uid) {
+      throw AuthFailure.invalidCredentials;
+    }
+    await user.getIdToken(true);
+    try {
+      await requestCleanup(user.uid);
+    } on Exception {
       throw AuthFailure.cleanupUnavailable;
     }
     if (_auth.currentUser?.uid != user.uid) {
       throw AuthFailure.invalidCredentials;
     }
-    if (appleCode != null) {
-      await _auth.revokeTokenWithAuthorizationCode(appleCode);
+    try {
+      if (appleCode != null) {
+        await _auth.revokeTokenWithAuthorizationCode(appleCode);
+      }
+      // A queued request alone never authorizes the worker to detach anyone.
+      await user.delete();
+    } on Exception {
+      // The request invalidates older Firestore sessions. A surviving
+      // account can refresh its token without losing its membership.
+      if (_auth.currentUser?.uid == user.uid) {
+        await Future<void>.delayed(const Duration(seconds: 1));
+        await user.getIdToken(true).onError((_, _) => null);
+      }
+      rethrow;
     }
-    // Only the server's successful Auth deletion event detaches the member.
-    await user.delete();
   });
 
   AppleAuthProvider get _appleProvider =>

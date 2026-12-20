@@ -1,0 +1,14 @@
+{
+  "name": "house-expenses-cleanup",
+  "private": true,
+  "scripts": {
+    "start": "node index.js --watch",
+    "once": "node index.js --once"
+  },
+  "engines": {
+    "node": "22"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0"
+  }
+}
