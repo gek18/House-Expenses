@@ -36,6 +36,9 @@ void main() {
       await pumpApp(tester, FakeAuthService(emailUser), houses, expenses);
       expect(find.text('1,200 ₺'), findsOneWidget);
       expect(find.text('600 ₺'), findsOneWidget);
+      expect(find.text('لك'), findsOneWidget);
+      expect(find.text('150 ₺'), findsOneWidget);
+      expect(find.text('450 ₺'), findsOneWidget);
       expect(find.text('عليك'), findsOneWidget);
       expect(
         tester.getCenter(find.text('حصتك')).dx,

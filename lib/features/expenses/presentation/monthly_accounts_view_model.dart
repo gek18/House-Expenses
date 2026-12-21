@@ -21,6 +21,10 @@ final monthlyAccountsProvider = Provider.autoDispose
 
 class AccountsViewModel {
   AccountsViewModel(this.key, this.accounts) {
+    for (final payment in accounts.directPayments) {
+      (_payments[payment.payer] ??= []).add(payment);
+      (_payments[payment.participant] ??= []).add(payment);
+    }
     final ids = accounts.statements.keys.toList()..sort();
     final counts = <String, int>{};
     for (final id in ids) {
@@ -37,6 +41,8 @@ class AccountsViewModel {
   }
   final AccountKey key;
   final MonthlyAccounts accounts;
+  final _payments = <String, List<DirectPayment>>{};
+  Iterable<DirectPayment> paymentsFor(String id) => _payments[id] ?? const [];
   final _names = <String, String>{};
   String name(String id) => _names[id]!;
   Iterable<String> get orderedIds sync* {

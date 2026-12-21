@@ -21,6 +21,34 @@ Expense bill(
 );
 
 void main() {
+  test('a three-way cycle preserves each debt including the zero-net member', () {
+    const ids = ['أحمد', 'وسام', 'مصطفى'];
+    final bills = [
+      bill('أحمد', 1000, ['وسام']),
+      bill('وسام', 500, ['مصطفى']),
+      bill('مصطفى', 500, ['أحمد']),
+    ];
+    final report = MonthlyAccounts(month, ids, bills);
+    expect(report.directPayments, [
+      (payer: 'أحمد', participant: 'وسام', amount: 1000),
+      (payer: 'وسام', participant: 'مصطفى', amount: 500),
+      (payer: 'مصطفى', participant: 'أحمد', amount: 500),
+    ]);
+    for (final (id, credit, debt) in [
+      ('أحمد', 1000, 500),
+      ('وسام', 500, 1000),
+      ('مصطفى', 500, 500),
+    ]) {
+      for (final statement in [
+        report.statements[id]!,
+        MemberStatement(id, bills, year: month.year, month: month.month),
+      ]) {
+        expect(statement.receivable, credit);
+        expect(statement.payable, debt);
+      }
+    }
+  });
+
   test('replacing deleted IDs preserves the rounding position and balances', () {
     MonthlyAccounts ledger(String id) => MonthlyAccounts(month, ['b', 'c'], [
       bill(id, 1000, [id, 'b', 'c']),
@@ -157,6 +185,8 @@ void main() {
         balances[item.participant] = balances[item.participant]! - item.amount;
       }
       for (final id in ids) {
+        final statement = report.statements[id]!;
+        expect(statement.receivable - statement.payable, statement.balance);
         expect(
           balances[id],
           MemberStatement(id, bills, year: 2026, month: 1).balance,

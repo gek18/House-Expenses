@@ -33,9 +33,7 @@ class LeaveReview extends ConsumerWidget {
           error: (_, _) =>
               const Text('تعذّر التحقق من المبالغ. راجع حساباتك قبل المغادرة.'),
           data: (model) {
-            final entries = model.accounts.directPayments.where(
-              (item) => item.payer == id || item.participant == id,
-            );
+            final entries = model.paymentsFor(id);
             if (entries.isEmpty) {
               return const Text('لا توجد مبالغ مشتركة تخصك في هذا الشهر.');
             }
@@ -46,8 +44,8 @@ class LeaveReview extends ConsumerWidget {
                 for (final item in entries)
                   Text(
                     item.payer == id
-                        ? 'دفعت عن ${model.name(item.participant)} ${displayAmount(item.amount, currency)}'
-                        : 'دفع عنك ${model.name(item.payer)} ${displayAmount(item.amount, currency)}',
+                        ? 'لك على ${model.name(item.participant)} ${displayAmount(item.amount, currency)}'
+                        : 'عليك لـ${model.name(item.payer)} ${displayAmount(item.amount, currency)}',
                   ),
                 Text(
                   'هذه المبالغ لا تشمل أي تسديدات تمت بينكم.',

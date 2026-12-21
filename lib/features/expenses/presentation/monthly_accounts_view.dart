@@ -72,14 +72,24 @@ class MonthlyAccountsView extends ConsumerWidget {
                     if (me != null) ...[
                       const Divider(),
                       Text(
-                        'صافي رصيدك هذا الشهر',
+                        'حسابك هذا الشهر',
                         style: theme.textTheme.labelLarge,
                       ),
-                      Text(
-                        _balance(me.balance, mine: true),
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          color: context.ink.highlight,
-                        ),
+                      Wrap(
+                        spacing: 20,
+                        runSpacing: 4,
+                        children: [
+                          Text(
+                            'لك ${_money(me.receivable)}',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              color: context.ink.highlight,
+                            ),
+                          ),
+                          Text(
+                            'عليك ${_money(me.payable)}',
+                            style: theme.textTheme.titleMedium,
+                          ),
+                        ],
                       ),
                       Text(
                         'دفعت ${_money(me.paid)}  ·  حصتك ${_money(me.share)}',
@@ -98,20 +108,27 @@ class MonthlyAccountsView extends ConsumerWidget {
               )
             else
               for (final item in accounts.directPayments)
-                Card(
-                  child: ListTile(
-                    leading: const Icon(Icons.people_outline),
-                    title: Text(
-                      'دفع ${model.name(item.payer)} عن ${model.name(item.participant)}',
-                    ),
-                    subtitle: Text(
-                      _money(item.amount),
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: theme.colorScheme.primary,
+                Builder(
+                  builder: (context) => Card(
+                    child: ListTile(
+                      leading: const Icon(Icons.people_outline),
+                      title: Text(
+                        '${model.name(item.payer)} له على ${model.name(item.participant)}',
+                      ),
+                      subtitle: Text(
+                        _money(item.amount),
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: theme.colorScheme.primary,
+                        ),
                       ),
                     ),
                   ),
                 ),
+            if (accounts.directPayments.isNotEmpty)
+              Text(
+                'المبالغ حسب المصاريف المسجّلة، قبل أي تسديدات بينكم.',
+                style: theme.textTheme.bodySmall,
+              ),
             const SizedBox(height: 20),
             Text('كشف كل ساكن', style: theme.textTheme.titleLarge),
             for (final id in model.orderedIds)
@@ -128,6 +145,7 @@ class MonthlyAccountsView extends ConsumerWidget {
     MemberStatement statement,
   ) {
     final id = statement.memberId;
+    final mine = id == scope.userId;
     return ExpansionTile(
       key: ValueKey(id),
       leading: CircleAvatar(
@@ -136,10 +154,38 @@ class MonthlyAccountsView extends ConsumerWidget {
         child: Text(model.name(id).characters.first),
       ),
       title: Text(model.name(id)),
-      subtitle: Text(_balance(statement.balance, mine: id == scope.userId)),
+      subtitle: Text(
+        '${mine ? "لك" : "له"} ${_money(statement.receivable)}  ·  '
+        '${mine ? "عليك" : "عليه"} ${_money(statement.payable)}',
+      ),
       childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Builder(
+          builder: (context) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 6,
+            children: [
+              for (final item in model.paymentsFor(id))
+                Text(
+                  item.payer == id
+                      ? '${mine ? "لك" : "له"} على ${model.name(item.participant)} ${_money(item.amount)}'
+                      : '${mine ? "عليك" : "عليه"} لـ${model.name(item.payer)} ${_money(item.amount)}',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ..._expenseLines(context, model, statement),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  List<Widget> _expenseLines(
+    BuildContext context,
+    AccountsViewModel model,
+    MemberStatement statement,
+  ) => [
         Text('مجموع ما دفعه ${_money(statement.paid)}'),
         Text('مجموع حصته ${_money(statement.share)}'),
         if (statement.lines.isEmpty)
@@ -156,9 +202,7 @@ class MonthlyAccountsView extends ConsumerWidget {
           Text(
             'المبلغ ${_money(line.expense.amount)}  ·  حصته ${_money(line.share)}',
           ),
-          Text(_balance(line.paid - line.share, mine: id == scope.userId)),
+          Text(_balance(line.paid - line.share, mine: statement.memberId == scope.userId)),
         ],
-      ],
-    );
-  }
+      ];
 }

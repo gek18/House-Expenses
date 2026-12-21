@@ -35,19 +35,11 @@ class Dashboard extends ConsumerWidget {
 
   Widget _summary(BuildContext context, DashboardViewModel model) {
     final me = model.statement;
-    final balance = me.balance;
     final stats = [
       ('حصتك', me.share, false),
       ('دفعت', me.paid, false),
-      (
-        balance < 0
-            ? 'عليك'
-            : balance == 0
-            ? 'الصافي'
-            : 'لك',
-        balance.abs(),
-        true,
-      ),
+      ('لك', me.receivable, true),
+      ('عليك', me.payable, true),
     ];
     return LayoutBuilder(
       builder: (context, box) {
@@ -55,7 +47,7 @@ class Dashboard extends ConsumerWidget {
             MediaQuery.textScalerOf(context).scale(14) > 20 ||
             box.maxWidth < 305;
         final stacked =
-            large || stats.any((e) => money(e.$2).length > box.maxWidth / 36);
+            large || stats.any((e) => money(e.$2).length > box.maxWidth / 46);
         final wideTotal =
             large || money(model.total).length > box.maxWidth / 26;
         final height = (box.maxWidth * .44).clamp(135.0, 250.0);

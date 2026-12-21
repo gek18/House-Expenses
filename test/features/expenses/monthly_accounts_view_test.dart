@@ -31,7 +31,7 @@ void main() {
     await pumpApp(tester, FakeAuthService(emailUser), houses, expenses);
     await tester.tap(find.text('الحسابات'));
     await tester.pumpAndSettle();
-    expect(find.text('دفع سامي عن علي (أنت)'), findsOneWidget);
+    expect(find.text('سامي له على علي (أنت)'), findsOneWidget);
     expect(find.text('عليك 1.005 د.ك'), findsWidgets);
     await tester.ensureVisible(find.text('علي (أنت)'));
     await tester.pumpAndSettle();
@@ -44,7 +44,7 @@ void main() {
     expect(find.text('غاز'), findsNothing);
     await tester.tap(find.byTooltip('الشهر التالي'));
     await tester.pumpAndSettle();
-    expect(find.text('دفع سامي عن علي (أنت)'), findsOneWidget);
+    expect(find.text('سامي له على علي (أنت)'), findsOneWidget);
     await expenses.remove('h', 'e');
     await tester.pumpAndSettle();
     expect(find.text('لا توجد مصاريف لهذا الشهر'), findsOneWidget);

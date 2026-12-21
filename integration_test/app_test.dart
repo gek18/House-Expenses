@@ -181,7 +181,7 @@ void main() {
     await waitFor(find.text('20 د.ك'));
     await tap(find.text('الحسابات'));
     await waitFor(find.text('لك 10.000 د.ك'));
-    await waitFor(find.text('دفع أحمد (أنت) عن وسام'));
+    await waitFor(find.text('أحمد (أنت) له على وسام'));
     await tester.drag(find.byType(ListView).first, const Offset(0, -280));
     await tester.pump(const Duration(milliseconds: 500));
     await tap(find.text('وسام'));

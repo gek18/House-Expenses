@@ -34,16 +34,22 @@ class Expense {
   /// The payer is absent when they only paid on behalf of others.
   final List<String> participantIds;
 
-  int get reimbursable => amount - (shares[payerId] ?? 0);
+  int get reimbursable => amount - (shareOf(payerId) ?? 0);
+
+  /// Null means absent. A participant can legitimately have a zero share.
+  int? shareOf(String id) {
+    final index = participantIds.indexOf(id);
+    return index < 0 ? null : _shareAt(index);
+  }
+
+  int _shareAt(int index) {
+    final count = participantIds.length;
+    return amount ~/ count + (index < amount % count ? 1 : 0);
+  }
 
   /// Each participant's share. Units that do not divide evenly go one each to
   /// the first ids, so the shares always add up to [amount].
-  Map<String, int> get shares {
-    final base = amount ~/ participantIds.length;
-    final remainder = amount % participantIds.length;
-    return {
-      for (final (i, id) in participantIds.indexed)
-        id: base + (i < remainder ? 1 : 0),
-    };
-  }
+  Map<String, int> get shares => {
+    for (final (i, id) in participantIds.indexed) id: _shareAt(i),
+  };
 }
