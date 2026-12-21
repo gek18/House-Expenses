@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/app_name.dart';
 import '../../../core/midnight.dart';
 import '../domain/auth_service.dart' show isValidNewPassword;
 import 'auth_error_text.dart';
@@ -51,7 +52,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                   icon: const BackButtonIcon(),
                   onPressed: busy ? null : back,
                 ),
-                title: const Text('مصاريف البيت'),
+                title: const Text(appName),
               ),
         body: SafeArea(
           child: Center(
@@ -130,7 +131,7 @@ class _AuthFormState extends ConsumerState<_AuthForm> {
     final (title, subtitle, button) = switch (widget.step) {
       _Step.register => (
         'حساب جديد',
-        'أنشئ حسابك لتبدأ بمشاركة مصاريف البيت.',
+        'أنشئ حسابك في «$appName» لتشارك المصاريف مع زملائك.',
         'إنشاء حساب',
       ),
       _Step.recover => (

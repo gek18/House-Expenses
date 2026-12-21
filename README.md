@@ -1,4 +1,4 @@
-# House Expenses
+# سجّل (Sajel)
 
 Arabic Flutter app for sharing household expenses on Android and iOS.
 

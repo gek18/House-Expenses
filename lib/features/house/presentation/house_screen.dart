@@ -3,6 +3,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/app_name.dart';
 import '../../../core/midnight.dart';
 
 import '../domain/house.dart';
@@ -41,7 +42,7 @@ class HouseScreen extends ConsumerWidget {
       final result = await SharePlus.instance.share(
         ShareParams(
           text:
-              'انضم إلى «${house.name}» في تطبيق مصاريف البيت. اختر «عندي رمز» وأدخل الرمز التالي\n${house.inviteCode}',
+              'انضم إلى «${house.name}» في تطبيق «$appName». اختر «عندي رمز» وأدخل الرمز التالي\n${house.inviteCode}',
           sharePositionOrigin: box.localToGlobal(Offset.zero) & box.size,
         ),
       );

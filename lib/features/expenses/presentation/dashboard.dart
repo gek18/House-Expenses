@@ -82,7 +82,7 @@ class Dashboard extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        'مصاريف البيت',
+                        'إجمالي المصاريف',
                         style: TextStyle(
                           fontWeight: FontWeight.w600,
                           fontSize: 17,

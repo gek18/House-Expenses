@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'core/app_name.dart';
 import 'core/appearance.dart';
 import 'core/launch_screen.dart';
 import 'core/midnight.dart';
@@ -22,7 +23,7 @@ class HouseExpensesApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => MaterialApp(
-    title: 'مصاريف البيت',
+    title: appName,
     debugShowCheckedModeBanner: false,
     theme: ivoryTheme,
     darkTheme: midnightTheme,
