@@ -5,6 +5,9 @@ import 'house.dart';
 enum HouseFailure implements Exception {
   invalidCode,
   alreadyMember,
+  accessDenied,
+  memberMissing,
+  pendingExpenses,
   network,
   unknown,
 }
@@ -33,4 +36,6 @@ abstract interface class HouseRepository {
   /// Only leave the displayed house. Account deletion omits the expected ID
   /// to remove the current membership, if any.
   Future<void> leaveHouse(String userId, {String? expectedHouseId});
+
+  Future<void> removeMember(String houseId, String memberId);
 }

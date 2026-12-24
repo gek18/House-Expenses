@@ -4,11 +4,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/app_name.dart';
 import '../../../core/midnight.dart';
-import '../domain/auth_service.dart' show isValidNewPassword;
+import '../domain/auth_service.dart';
 import 'auth_error_text.dart';
 import 'auth_view_model.dart';
 
-enum _Step { login, register, recover, sent }
+enum _Step { login, register, recover, sent, verify, changePassword }
 
 class SignInScreen extends ConsumerStatefulWidget {
   const SignInScreen({super.key});
@@ -61,7 +61,13 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
               padding: const EdgeInsets.all(24),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 420),
-                child: _step == _Step.sent
+                child: _step == _Step.verify || _step == _Step.changePassword
+                    ? _EmailCodeForm(
+                        email: _email.text.trim(),
+                        recovery: _step == _Step.changePassword,
+                        back: back,
+                      )
+                    : _step == _Step.sent
                     ? _ResetConfirmation(
                         email: _email.text.trim(),
                         back: back,
@@ -110,15 +116,25 @@ class _AuthFormState extends ConsumerState<_AuthForm> {
     }
     FocusScope.of(context).unfocus();
     final model = ref.read(authViewModelProvider.notifier);
+    final codes = ref.read(authServiceProvider) is EmailCodeAuth;
     if (recovering) {
       final sent = await model.resetPassword(widget.email.text);
-      if (mounted && sent) widget.open(_Step.sent);
+      if (mounted && sent) {
+        widget.open(codes ? _Step.changePassword : _Step.sent);
+      }
     } else {
-      await model.submitEmail(
+      final ok = await model.submitEmail(
         widget.email.text,
         _password.text,
         creating: creating,
       );
+      if (mounted &&
+          codes &&
+          ((ok && creating) ||
+              ref.read(authViewModelProvider).error ==
+                  AuthFailure.unverified)) {
+        widget.open(_Step.verify);
+      }
     }
   }
 
@@ -128,6 +144,7 @@ class _AuthFormState extends ConsumerState<_AuthForm> {
     final controller = ref.read(authViewModelProvider.notifier);
     final busy = action.isLoading;
     final login = widget.step == _Step.login;
+    final codes = ref.watch(authServiceProvider) is EmailCodeAuth;
     final (title, subtitle, button) = switch (widget.step) {
       _Step.register => (
         'حساب جديد',
@@ -136,11 +153,13 @@ class _AuthFormState extends ConsumerState<_AuthForm> {
       ),
       _Step.recover => (
         'استعادة كلمة السر',
-        'أدخل بريد حسابك لنرسل لك رابطاً لاختيار كلمة سر جديدة.',
-        'إرسال رابط الاستعادة',
+        codes
+            ? 'أدخل بريد حسابك لنرسل لك رمزًا لاختيار كلمة سر جديدة.'
+            : 'أدخل بريد حسابك لنرسل لك رابطاً لاختيار كلمة سر جديدة.',
+        codes ? 'إرسال رمز الاستعادة' : 'إرسال رابط الاستعادة',
       ),
       _Step.login => ('حساب المصاريف صار أسهل', '', 'تسجيل الدخول'),
-      _Step.sent => throw StateError('Confirmation has no form'),
+      _ => throw StateError('Confirmation has no form'),
     };
     final heading = Text(
       title,
@@ -268,7 +287,137 @@ class _AuthFormState extends ConsumerState<_AuthForm> {
   }
 }
 
-class _PasswordField extends StatefulWidget {
+class _EmailCodeForm extends ConsumerStatefulWidget {
+  const _EmailCodeForm({
+    required this.email,
+    required this.recovery,
+    required this.back,
+  });
+  final String email;
+  final bool recovery;
+  final VoidCallback back;
+  @override
+  ConsumerState<_EmailCodeForm> createState() => _EmailCodeFormState();
+}
+
+class _EmailCodeFormState extends ConsumerState<_EmailCodeForm> {
+  final form = GlobalKey<FormState>();
+  final code = TextEditingController();
+  final password = TextEditingController();
+  @override
+  void dispose() {
+    code.dispose();
+    password.dispose();
+    super.dispose();
+  }
+
+  Future<void> submit() async {
+    if (ref.read(authViewModelProvider).isLoading ||
+        !form.currentState!.validate()) {
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    final model = ref.read(authViewModelProvider.notifier);
+    if (widget.recovery) {
+      final ok = await model.recover(widget.email, code.text, password.text);
+      if (mounted && ok) {
+        context.notifyUser(
+          'تم تغيير كلمة السر. سجّل الدخول بكلمة السر الجديدة.',
+        );
+        widget.back();
+      }
+    } else {
+      await model.confirmEmail(widget.email, code.text);
+    }
+  }
+
+  Future<void> resend() async {
+    final model = ref.read(authViewModelProvider.notifier);
+    final ok = await (widget.recovery
+        ? model.resetPassword(widget.email)
+        : model.resend());
+    if (mounted && ok) {
+      code.clear();
+      context.notifyUser('تحقّق من بريدك للحصول على الرمز الجديد.');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final action = ref.watch(authViewModelProvider);
+    final busy = action.isLoading;
+    return Form(
+      key: form,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 14,
+        children: [
+          const Icon(
+            Icons.mark_email_unread_outlined,
+            size: 52,
+            color: Midnight.accent,
+          ),
+          Text(
+            widget.recovery ? 'تعيين كلمة سر جديدة' : 'تأكيد البريد الإلكتروني',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
+          Text(
+            widget.email,
+            textDirection: TextDirection.ltr,
+            textAlign: TextAlign.center,
+          ),
+          const Text(
+            'أدخل رمز التحقق من الرسالة. إذا لم يصلك، راجع البريد غير المرغوب فيه أو اطلب رمزًا جديدًا.',
+          ),
+          TextFormField(
+            controller: code,
+            enabled: !busy,
+            keyboardType: TextInputType.number,
+            textDirection: TextDirection.ltr,
+            autocorrect: false,
+            autofillHints: const [AutofillHints.oneTimeCode],
+            decoration: const InputDecoration(labelText: 'رمز التحقق'),
+            validator: (v) => RegExp(r'^\d{6,10}$').hasMatch(v?.trim() ?? '')
+                ? null
+                : 'أدخل رمز التحقق كاملًا',
+            onFieldSubmitted: widget.recovery ? null : (_) => submit(),
+          ),
+          if (widget.recovery) ...[
+            _PasswordField(
+              controller: password,
+              creating: true,
+              busy: busy,
+              submit: submit,
+            ),
+            _PasswordField(
+              match: password,
+              creating: true,
+              busy: busy,
+              submit: submit,
+            ),
+          ],
+          if (action.hasError) AuthErrorText(action.error!),
+          if (busy) const LinearProgressIndicator(),
+          FilledButton(
+            onPressed: busy ? null : submit,
+            child: Text(widget.recovery ? 'حفظ كلمة السر' : 'تأكيد البريد'),
+          ),
+          TextButton(
+            onPressed: busy ? null : resend,
+            child: const Text('إعادة إرسال الرمز'),
+          ),
+          TextButton(
+            onPressed: busy ? null : widget.back,
+            child: const Text('العودة لتسجيل الدخول'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PasswordField extends ConsumerStatefulWidget {
   const _PasswordField({
     required this.creating,
     required this.busy,
@@ -280,15 +429,19 @@ class _PasswordField extends StatefulWidget {
   final VoidCallback submit;
   final TextEditingController? controller, match;
   @override
-  State<_PasswordField> createState() => _PasswordFieldState();
+  ConsumerState<_PasswordField> createState() => _PasswordFieldState();
 }
 
-class _PasswordFieldState extends State<_PasswordField> {
+class _PasswordFieldState extends ConsumerState<_PasswordField> {
   bool hidden = true;
   @override
   Widget build(BuildContext context) {
     final confirm = widget.match != null;
     final next = widget.creating && !confirm;
+    final requireDigit = ref.watch(authServiceProvider) is EmailCodeAuth;
+    final requirements = requireDigit
+        ? supabasePasswordRequirements
+        : passwordRequirements;
     return TextFormField(
       controller: widget.controller,
       enabled: !widget.busy,
@@ -304,7 +457,7 @@ class _PasswordFieldState extends State<_PasswordField> {
       decoration: InputDecoration(
         prefixIcon: const Icon(Icons.lock_outline),
         labelText: confirm ? 'تأكيد كلمة السر' : 'كلمة السر',
-        helperText: next ? passwordRequirements : null,
+        helperText: next ? requirements : null,
         helperMaxLines: 5,
         errorMaxLines: 5,
         suffixIcon: IconButton(
@@ -320,7 +473,9 @@ class _PasswordFieldState extends State<_PasswordField> {
         if (confirm && value != widget.match!.text) {
           return 'كلمتا السر غير متطابقتين';
         }
-        if (next && !isValidNewPassword(value)) return passwordRequirements;
+        if (next && !isValidNewPassword(value, requireDigit: requireDigit)) {
+          return requirements;
+        }
         return null;
       },
     );

@@ -1,1 +1,1 @@
-const appName = 'سجّل';
+const appName = 'سجّلها';

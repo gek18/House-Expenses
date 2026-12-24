@@ -67,8 +67,8 @@ void main() {
       await tester.ensureVisible(find.text('مغادرة البيت'));
       await tester.tap(find.text('مغادرة البيت'));
       await tester.pumpAndSettle();
-      expect(find.text('دفعت عن أحمد 10 ₺'), findsOneWidget);
-      expect(find.text('دفع عنك أحمد 10 ₺'), findsOneWidget);
+      expect(find.text('لك على أحمد 10 ₺'), findsOneWidget);
+      expect(find.text('عليك لـأحمد 10 ₺'), findsOneWidget);
       await tester.tap(find.text('إلغاء'));
       await tester.pumpAndSettle();
       expect(find.text('مغادرة البيت'), findsOneWidget);

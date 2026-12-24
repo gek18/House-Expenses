@@ -56,13 +56,57 @@ class HouseScreen extends ConsumerWidget {
     }
   }
 
-  Future<void> _leave(BuildContext context, WidgetRef ref) async {
+  Future<void> _removeMember(
+    BuildContext context,
+    WidgetRef ref,
+    Member member,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('إخراج «${member.name}» من البيت؟'),
+        content: const Text(
+          'ستبقى المصاريف السابقة محفوظة. يمكن للعضو الانضمام مجددًا برمز الدعوة.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('إلغاء'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('إخراج'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    final removed = await ref
+        .read(houseViewModelProvider.notifier)
+        .removeMember(houseId, member.id);
+    if (removed && context.mounted) {
+      context.notifyUser('تم إخراج «${member.name}» من البيت');
+    }
+  }
+
+  Future<void> _leave(BuildContext context, WidgetRef ref, House house) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('مغادرة البيت؟'),
         scrollable: true,
-        content: leaveReview,
+        content: house.currentMemberId == null
+            ? leaveReview
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 12,
+                children: [
+                  leaveReview,
+                  const Text(
+                    'إذا كنت آخر ساكن، سيُحذف البيت وجميع بياناته فورًا ولن تتمكّن من استعادتها.',
+                  ),
+                ],
+              ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -81,12 +125,8 @@ class HouseScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    ref.listen(houseIdProvider(userId), (_, next) {
-      if (next.hasValue && next.value != houseId) {
-        Navigator.popUntil(context, (route) => route.isFirst);
-      }
-    });
     final House? house = ref.watch(houseProvider(houseId)).value;
+    final myId = house?.currentMemberId ?? userId;
     final action = ref.watch(houseViewModelProvider);
 
     return Scaffold(
@@ -163,7 +203,7 @@ class HouseScreen extends ConsumerWidget {
                         ListTile(
                           leading: CircleAvatar(
                             backgroundColor: context.ink.tile,
-                            foregroundColor: member.id == userId
+                            foregroundColor: member.id == myId
                                 ? context.ink.highlight
                                 : context.ink.text,
                             child: Text(
@@ -173,10 +213,26 @@ class HouseScreen extends ConsumerWidget {
                             ),
                           ),
                           title: Text(
-                            member.id == userId
+                            member.id == myId
                                 ? '${member.name} (أنت)'
                                 : member.name,
                           ),
+                          subtitle: member.id == house.ownerId
+                              ? const Text('مشرف البيت')
+                              : null,
+                          trailing: house.ownerId == myId && member.id != myId
+                              ? IconButton(
+                                  tooltip: 'إخراج ${member.name} من البيت',
+                                  icon: const Icon(
+                                    Icons.person_remove_outlined,
+                                  ),
+                                  color: Theme.of(context).colorScheme.error,
+                                  onPressed: action.isLoading
+                                      ? null
+                                      : () =>
+                                            _removeMember(context, ref, member),
+                                )
+                              : null,
                         ),
                       const Divider(),
                       ListTile(
@@ -185,7 +241,7 @@ class HouseScreen extends ConsumerWidget {
                         textColor: Theme.of(context).colorScheme.error,
                         iconColor: Theme.of(context).colorScheme.error,
                         title: const Text('مغادرة البيت'),
-                        onTap: () => _leave(context, ref),
+                        onTap: () => _leave(context, ref, house),
                       ),
                     ],
                   ),

@@ -35,6 +35,16 @@ class AuthViewModel extends ActionController {
   Future<bool> resetPassword(String email) =>
       perform(() => _auth.sendPasswordReset(email.trim()));
   Future<bool> resend() => perform(_auth.sendVerification);
+  Future<bool> confirmEmail(String email, String code) => perform(
+    () => (_auth as EmailCodeAuth).confirmEmail(email.trim(), code.trim()),
+  );
+  Future<bool> recover(String email, String code, String password) => perform(
+    () => (_auth as EmailCodeAuth).recoverPassword(
+      email.trim(),
+      code.trim(),
+      password,
+    ),
+  );
   Future<bool> checkEmail() => perform(() async {
     final auth = _auth;
     await auth.refreshSession();

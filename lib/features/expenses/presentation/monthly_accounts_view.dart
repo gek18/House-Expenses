@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/midnight.dart';
 
 import '../../../core/currency.dart';
+import '../../../services/ads.dart';
 import '../domain/member_statement.dart';
 import '../domain/money.dart';
 import 'expenses_view_model.dart';
@@ -133,6 +134,7 @@ class MonthlyAccountsView extends ConsumerWidget {
             Text('كشف كل ساكن', style: theme.textTheme.titleLarge),
             for (final id in model.orderedIds)
               _statement(context, model, accounts.statements[id]!),
+            const AdSlot(),
           ],
         );
       },
@@ -186,23 +188,27 @@ class MonthlyAccountsView extends ConsumerWidget {
     AccountsViewModel model,
     MemberStatement statement,
   ) => [
-        Text('مجموع ما دفعه ${_money(statement.paid)}'),
-        Text('مجموع حصته ${_money(statement.share)}'),
-        if (statement.lines.isEmpty)
-          const Text('لم يشارك في أي مصروف هذا الشهر'),
-        for (final line in statement.lines) ...[
-          const Divider(),
-          Text(
-            line.expense.description,
-            style: Theme.of(context).textTheme.titleSmall,
-          ),
-          Text(
-            '${MaterialLocalizations.of(context).formatMediumDate(line.expense.date)} · دفعها ${model.name(line.expense.payerId)}',
-          ),
-          Text(
-            'المبلغ ${_money(line.expense.amount)}  ·  حصته ${_money(line.share)}',
-          ),
-          Text(_balance(line.paid - line.share, mine: statement.memberId == scope.userId)),
-        ],
-      ];
+    Text('مجموع ما دفعه ${_money(statement.paid)}'),
+    Text('مجموع حصته ${_money(statement.share)}'),
+    if (statement.lines.isEmpty) const Text('لم يشارك في أي مصروف هذا الشهر'),
+    for (final line in statement.lines) ...[
+      const Divider(),
+      Text(
+        line.expense.description,
+        style: Theme.of(context).textTheme.titleSmall,
+      ),
+      Text(
+        '${MaterialLocalizations.of(context).formatMediumDate(line.expense.date)} · دفعها ${model.name(line.expense.payerId)}',
+      ),
+      Text(
+        'المبلغ ${_money(line.expense.amount)}  ·  حصته ${_money(line.share)}',
+      ),
+      Text(
+        _balance(
+          line.paid - line.share,
+          mine: statement.memberId == scope.userId,
+        ),
+      ),
+    ],
+  ];
 }

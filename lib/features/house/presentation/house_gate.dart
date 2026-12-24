@@ -21,6 +21,14 @@ class HouseGate extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Dismiss any expense editor, statement or confirmation from the old home.
+    ref.listen(houseIdProvider(userId), (before, after) {
+      if (before?.value != null &&
+          after.hasValue &&
+          before?.value != after.value) {
+        Navigator.popUntil(context, (route) => route.isFirst);
+      }
+    });
     switch (ref.watch(houseIdProvider(userId))) {
       case AsyncData(value: null):
         return HouseSetupScreen(userId: userId, onOpenAccount: onOpenAccount);

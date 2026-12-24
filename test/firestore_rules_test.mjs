@@ -1,5 +1,5 @@
 // Run with:
-// firebase emulators:exec --only firestore --project demo-house "node --test test/firestore_rules_test.mjs"
+// firebase emulators:exec --config firebase.legacy.json --only firestore --project demo-house "node --test test/firestore_rules_test.mjs"
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 

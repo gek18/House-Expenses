@@ -65,6 +65,21 @@ class ExpenseActionsViewModel extends ActionController {
 
   Future<bool> remove(Expense expense) => perform(() async {
     if (!owns(expense)) throw ExpenseFailure.notOwner;
-    await ref.read(expenseRepositoryProvider).remove(scope.houseId, expense.id);
+    await ref
+        .read(expenseRepositoryProvider)
+        .remove(scope.houseId, expense.id, expectedVersion: expense.version);
   });
 }
+
+String expenseActionError(Object? error) => switch (error) {
+  ExpenseFailure.conflict =>
+    'تغيّر المصروف أو سبق حفظه. ارجع للقائمة وراجع أحدث نسخة.',
+  ExpenseFailure.missing => 'المصروف لم يعد موجودًا. ارجع للقائمة.',
+  ExpenseFailure.notOwner => 'فقط من سجّل المصروف يقدر يعدّله أو يحذفه.',
+  ExpenseFailure.forbidden => 'لم تعد لديك صلاحية الوصول إلى هذا البيت.',
+  ExpenseFailure.invalidData =>
+    'راجع بيانات المصروف والمشاركين وافتح النموذج من جديد.',
+  ExpenseFailure.network =>
+    'تعذّر تأكيد العملية. تحقق من الاتصال وراجع القائمة قبل إعادة المحاولة.',
+  _ => 'تعذّر تنفيذ العملية. حاول مجددًا.',
+};

@@ -5,12 +5,14 @@ import '../../../core/currency.dart';
 import '../domain/expense.dart';
 import '../../../core/midnight.dart';
 import '../../../core/settings.dart';
+import '../../../services/house_services.dart';
 import 'dashboard.dart';
 import 'expense_list.dart';
 import 'house_dock.dart';
 import 'expenses_view_model.dart';
 import 'expense_form.dart';
 import 'monthly_accounts_view.dart';
+import 'sync_notice.dart';
 
 class ExpensesScreen extends ConsumerStatefulWidget {
   const ExpensesScreen({
@@ -37,10 +39,26 @@ class ExpensesScreen extends ConsumerStatefulWidget {
 
 class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   HousePage page = HousePage.home;
-  void _show(HousePage next) => setState(() => page = next);
+  bool _reviewOnly = true;
+  void _show(HousePage next) {
+    if (page == HousePage.expenses &&
+        next == HousePage.home &&
+        _reviewOnly &&
+        !ref.read(expenseActionsProvider(scope)).isLoading &&
+        (ref.read(monthlyExpensesProvider(scope)).value?.isNotEmpty ?? false)) {
+      context
+          .findAncestorStateOfType<HouseServicesState>()
+          ?.ads
+          .finishedReview();
+    }
+    if (next == HousePage.expenses && page != next) _reviewOnly = true;
+    setState(() => page = next);
+  }
+
   ExpenseScope get scope => (houseId: widget.houseId, userId: widget.payerId);
 
   void _open([Expense? original]) {
+    _reviewOnly = false;
     final actions = expenseActionsProvider(scope);
     if (ref.read(actions).isLoading) return;
     if (ref.read(actions).hasError) ref.invalidate(actions);
@@ -56,6 +74,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   }
 
   Future<void> _delete(Expense e) async {
+    _reviewOnly = false;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -79,7 +98,9 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
         .remove(e);
     if (mounted) {
       context.notifyUser(
-        removed ? 'تم حذف المصروف' : 'تعذر حذف المصروف. حاول مجدداً',
+        removed
+            ? 'تم حذف المصروف'
+            : expenseActionError(ref.read(expenseActionsProvider(scope)).error),
       );
     }
   }
@@ -199,6 +220,11 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                       const Expanded(child: Divider()),
                       const SizedBox(width: 16),
                     ],
+                  ),
+                  SyncNotice(
+                    home: widget.houseId,
+                    currency: widget.currency,
+                    members: widget.members,
                   ),
                   if (!compact) const SizedBox(height: 4),
                   Expanded(

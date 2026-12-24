@@ -1,23 +1,19 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_app_check/firebase_app_check.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_core/firebase_core.dart';
-import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
+import 'data/local_ledger.dart';
 import 'core/appearance.dart';
 import 'core/launch_screen.dart';
 import 'core/midnight.dart';
-import 'features/auth/data/firebase_auth_service.dart';
+import 'features/auth/data/supabase_auth_service.dart';
 import 'features/auth/presentation/auth_view_model.dart';
-import 'features/expenses/data/firestore_expense_repository.dart';
+import 'features/expenses/data/supabase_expense_repository.dart';
 import 'features/expenses/presentation/expenses_view_model.dart';
-import 'features/house/data/firestore_house_repository.dart';
+import 'features/house/data/supabase_house_repository.dart';
 import 'features/house/presentation/house_view_model.dart';
-import 'firebase_options.dart';
+import 'services/supabase_client.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -30,7 +26,8 @@ class _Startup extends StatefulWidget {
   State<_Startup> createState() => _StartupState();
 }
 
-class _StartupState extends State<_Startup> with SingleTickerProviderStateMixin {
+class _StartupState extends State<_Startup>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _progress;
   bool _markPainted = false;
 
@@ -41,7 +38,6 @@ class _StartupState extends State<_Startup> with SingleTickerProviderStateMixin 
       vsync: this,
       duration: const Duration(milliseconds: 500),
     );
-    // Initialize Firebase in parallel, but finish the mark before transitioning.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (MediaQuery.disableAnimationsOf(context)) {
@@ -50,7 +46,7 @@ class _StartupState extends State<_Startup> with SingleTickerProviderStateMixin 
         setState(() => _markPainted = true);
       } else {
         _progress.forward().then<void>((_) {
-          // The last tick precedes painting, even when Firebase is ready.
+          // The last tick precedes painting.
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) setState(() => _markPainted = true);
           });
@@ -66,33 +62,14 @@ class _StartupState extends State<_Startup> with SingleTickerProviderStateMixin 
   }
 
   // Run platform initialization alongside the first frame.
-  Future<ThemeMode> _app = _load();
+  Future<ThemeMode> _app = loadAppearance();
   Widget? _readyApp;
-
-  static Future<ThemeMode> _load() async {
-    final mode = loadAppearance();
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
-    // Enforcement is controlled per service in Firebase, not by activate().
-    try {
-      await FirebaseAppCheck.instance.activate(
-        providerAndroid: const AndroidPlayIntegrityProvider(),
-        providerApple: const AppleAppAttestProvider(),
-      );
-    } on Exception {
-      // Monitoring must not block startup or expose attestation tokens.
-      debugPrint('Firebase App Check initialization unavailable.');
-    }
-    return mode;
-  }
 
   @override
   Widget build(BuildContext context) => FutureBuilder<ThemeMode>(
     future: _app,
     builder: (context, snapshot) {
-      if (!_markPainted ||
-          snapshot.connectionState != ConnectionState.done) {
+      if (!_markPainted || snapshot.connectionState != ConnectionState.done) {
         return LaunchScreen(_progress);
       }
       if (snapshot.hasError) {
@@ -109,7 +86,7 @@ class _StartupState extends State<_Startup> with SingleTickerProviderStateMixin 
                   children: [
                     const Text('تعذّر بدء التطبيق'),
                     FilledButton(
-                      onPressed: () => setState(() => _app = _load()),
+                      onPressed: () => setState(() => _app = loadAppearance()),
                       child: const Text('حاول مرة أخرى'),
                     ),
                   ],
@@ -127,36 +104,44 @@ class _StartupState extends State<_Startup> with SingleTickerProviderStateMixin 
   );
 }
 
-/// The app with its real services. Firebase must be initialized first.
 Widget composeApp({
   Animation<double>? launch,
   ThemeMode appearance = ThemeMode.system,
 }) {
-  late final houses = FirestoreHouseRepository(FirebaseFirestore.instance);
   return ProviderScope(
     overrides: [
       initialAppearanceProvider.overrideWithValue(appearance),
-      authServiceProvider.overrideWithValue(
-        FirebaseAuthService(
-          FirebaseAuth.instance,
+      authServiceProvider.overrideWith(
+        (ref) => SupabaseAuthService(
+          ref.watch(supabaseClientProvider.future),
           GoogleSignIn.instance,
-          requestCleanup: (uid) async {
-            final db = FirebaseFirestore.instance;
-            // Offline writes must not let Auth deletion race ahead of the queue.
-            await db.runTransaction<void>((tx) async {
-              tx.set(db.collection('accountCleanup').doc(uid), {
-                'requestedAt': FieldValue.serverTimestamp(),
-                'nextCheckAt': FieldValue.serverTimestamp(),
-              });
-            });
-          },
+          ref.watch(ledgerProvider),
         ),
       ),
-      houseRepositoryProvider.overrideWith((ref) => houses),
-      expenseRepositoryProvider.overrideWith(
-        (ref) => FirestoreExpenseRepository(FirebaseFirestore.instance),
-      ),
+      houseRepositoryProvider.overrideWith((ref) {
+        final uid = ref.watch(userProvider.select((s) => s.value?.id));
+        final repository = SupabaseHouseRepository(
+          ref.watch(supabaseClientProvider).requireValue,
+          uid ?? '',
+          ref.watch(ledgerProvider).account(uid ?? ''),
+        );
+        ref.onDispose(repository.dispose);
+        return repository;
+      }),
+      expenseRepositoryProvider.overrideWith((ref) {
+        final uid = ref.watch(userProvider.select((s) => s.value?.id));
+        final homes =
+            ref.watch(houseRepositoryProvider) as SupabaseHouseRepository;
+        final repository = SupabaseExpenseRepository(
+          ref.watch(supabaseClientProvider).requireValue,
+          uid ?? '',
+          homes.revisions,
+          homes.ledger,
+        );
+        ref.onDispose(repository.dispose);
+        return repository;
+      }),
     ],
-    child: HouseExpensesApp(launch: launch),
+    child: HouseExpensesApp(launch: launch, mobileServices: !localIntegration),
   );
 }

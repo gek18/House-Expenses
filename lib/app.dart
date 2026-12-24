@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/app_name.dart';
+import 'services/house_services.dart';
+import 'services/supabase_client.dart';
 import 'core/appearance.dart';
 import 'core/launch_screen.dart';
 import 'core/midnight.dart';
@@ -17,7 +19,8 @@ import 'features/house/presentation/house_screen.dart';
 
 /// The only place that knows more than one feature.
 class HouseExpensesApp extends ConsumerWidget {
-  const HouseExpensesApp({super.key, this.launch});
+  const HouseExpensesApp({super.key, this.launch, this.mobileServices = false});
+  final bool mobileServices;
 
   final Animation<double>? launch;
 
@@ -37,12 +40,13 @@ class HouseExpensesApp extends ConsumerWidget {
     locale: const Locale('ar'),
     supportedLocales: const [Locale('ar')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
-    home: _SessionGate(launch),
+    home: _SessionGate(launch, mobileServices),
   );
 }
 
 class _SessionGate extends ConsumerStatefulWidget {
-  const _SessionGate(this.launch);
+  const _SessionGate(this.launch, this.mobileServices);
+  final bool mobileServices;
   final Animation<double>? launch;
   @override
   ConsumerState<_SessionGate> createState() => _SessionGateState();
@@ -82,7 +86,8 @@ class _SessionGateState extends ConsumerState<_SessionGate> {
     ref.listen(userProvider, (previous, next) {
       final before = previous?.asData?.value;
       final after = next.asData?.value;
-      if (before != null && next.hasValue &&
+      if (before != null &&
+          next.hasValue &&
           (before.id != after?.id || before.verified != after?.verified)) {
         Navigator.popUntil(context, (route) => route.isFirst);
       }
@@ -93,13 +98,23 @@ class _SessionGateState extends ConsumerState<_SessionGate> {
     if (state is AsyncLoading) return LaunchScreen(progress);
     final page = switch (state) {
       AsyncData(value: null) => const SignInScreen(),
-      AsyncData(value: final user?) when !user.verified =>
-        VerifyEmailScreen(email: user.email ?? ''),
-      AsyncData(value: final user?) => _SignedInHome(userId: user.id),
+      AsyncData(value: final user?) when !user.verified => VerifyEmailScreen(
+        email: user.email ?? '',
+      ),
+      AsyncData(value: final user?) => _SignedInHome(
+        key: ValueKey(user.id),
+        userId: user.id,
+        mobileServices: widget.mobileServices,
+      ),
       AsyncError() => Scaffold(
         body: Center(
           child: TextButton(
-            onPressed: () => ref.invalidate(userProvider),
+            onPressed: () {
+              if (ref.read(supabaseClientProvider).hasError) {
+                ref.invalidate(supabaseClientProvider);
+              }
+              ref.invalidate(userProvider);
+            },
             child: const Text('تعذّر تحميل حسابك. أعد المحاولة'),
           ),
         ),
@@ -118,10 +133,7 @@ class _SessionGateState extends ConsumerState<_SessionGate> {
           content!,
           if (opacity > 0)
             IgnorePointer(
-              child: Opacity(
-                opacity: opacity,
-                child: LaunchScreen(progress),
-              ),
+              child: Opacity(opacity: opacity, child: LaunchScreen(progress)),
             ),
         ],
       ),
@@ -130,7 +142,12 @@ class _SessionGateState extends ConsumerState<_SessionGate> {
 }
 
 class _SignedInHome extends StatelessWidget {
-  const _SignedInHome({required this.userId});
+  const _SignedInHome({
+    super.key,
+    required this.userId,
+    required this.mobileServices,
+  });
+  final bool mobileServices;
 
   final String userId;
 
@@ -145,28 +162,40 @@ class _SignedInHome extends StatelessWidget {
     return HouseGate(
       userId: userId,
       onOpenAccount: openAccount,
-      builder: (house) => ExpensesScreen(
-        key: ValueKey((house.id, userId)),
-        houseId: house.id,
-        currency: house.currency,
-        houseName: house.name,
-        payerId: userId,
-        members: {for (final m in house.members) m.id: m.name},
-        onOpenHouse: () => open(
-          HouseScreen(
-            userId: userId,
-            houseId: house.id,
-            leaveReview: LeaveReview(
-              currency: house.currency,
-              account: (
-                scope: (houseId: house.id, userId: userId),
-                members: {for (final m in house.members) m.id: m.name},
+      builder: (house) {
+        final memberId = house.currentMemberId ?? userId;
+        final screen = ExpensesScreen(
+          key: ValueKey((house.id, memberId)),
+          houseId: house.id,
+          currency: house.currency,
+          houseName: house.name,
+          payerId: memberId,
+          members: {for (final m in house.members) m.id: m.name},
+          onOpenHouse: () => open(
+            HouseScreen(
+              userId: userId,
+              houseId: house.id,
+              leaveReview: LeaveReview(
+                currency: house.currency,
+                account: (
+                  scope: (houseId: house.id, userId: memberId),
+                  members: {for (final m in house.members) m.id: m.name},
+                ),
               ),
             ),
           ),
-        ),
-        onOpenAccount: openAccount,
-      ),
+          onOpenAccount: openAccount,
+        );
+        if (!mobileServices) return screen;
+        return HouseServices(
+          key: ValueKey((userId, house.id)),
+          uid: userId,
+          houseId: house.id,
+          members: house.members.length,
+          billingRevision: house.billingRevision,
+          child: screen,
+        );
+      },
     );
   }
 }

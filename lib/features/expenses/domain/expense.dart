@@ -2,6 +2,8 @@
 class Expense {
   Expense({
     required this.id,
+    this.version = 0,
+    this.creationId,
     required this.description,
     required this.payerId,
     required this.amount,
@@ -22,6 +24,10 @@ class Expense {
   }
 
   final String id;
+  // Version shown to the author, never replaced by a more recent read on save.
+  final int version;
+  // Reuse this ID when the same draft is retried after a lost response.
+  final String? creationId;
   final String description;
   final String payerId;
 

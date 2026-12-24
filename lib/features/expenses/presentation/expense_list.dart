@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/midnight.dart';
+import '../../../services/ads.dart';
 import '../domain/expense.dart';
 import 'expense_filter.dart';
 import 'dashboard.dart';
@@ -123,7 +124,11 @@ class _ExpenseListState extends State<ExpenseList> {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             sliver: SliverList.separated(
               itemCount: results.length,
-              itemBuilder: (_, i) => widget.row(results[i]),
+              itemBuilder: (_, i) {
+                final row = widget.row(results[i]);
+                if (i != 7 && i != 22 && i != 37) return row;
+                return Column(children: [row, const AdSlot(native: true)]);
+              },
               separatorBuilder: (_, _) => const Divider(height: 1),
             ),
           ),

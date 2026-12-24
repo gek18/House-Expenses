@@ -1,62 +1,51 @@
-// Requires local Auth and Firestore emulators plus tools/account-cleanup
-// running in watch mode against both local emulators.
+// Local Supabase with email confirmation and a Mailpit template containing
+// only {{ .Token }}. Forward localhost ports 54321 and 54324 on the device.
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:house_expenses/features/house/domain/invite_code.dart';
-import 'package:house_expenses/firebase_options.dart';
 import 'package:house_expenses/main.dart';
+import 'package:house_expenses/services/supabase_client.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-const password = 'TestOnly!';
-const usb = bool.fromEnvironment('USB_TEST');
+const password = 'TestOnly1!';
 
-Future<void> verifyLocalEmail(String email) async {
+Future<String> localEmailCode(String email) async {
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
-  try {
-    final uri = Uri.http(
-      usb ? '127.0.0.1:9099' : '10.0.2.2:9099',
-      '/emulator/v1/projects/${Firebase.app().options.projectId}/oobCodes',
-    );
-    final request = await client.getUrl(uri);
+  Future<Map> get(String path) async {
+    final request = await client.getUrl(Uri.http('127.0.0.1:54324', path));
     request.followRedirects = false;
     final response = await request.close();
-    final data = jsonDecode(await utf8.decoder.bind(response).join()) as Map;
-    final code = (data['oobCodes'] as List).lastWhere(
-      (entry) => entry['email'] == email && entry['requestType'] == 'VERIFY_EMAIL',
-    );
-    await FirebaseAuth.instance.applyActionCode(code['oobCode'] as String);
+    return jsonDecode(await utf8.decoder.bind(response).join()) as Map;
+  }
+
+  try {
+    for (var attempt = 0; attempt < 20; attempt++) {
+      final inbox = await get('/api/v1/messages');
+      for (final message in inbox['messages'] as List) {
+        if (!(message['To'] as List).any((to) => to['Address'] == email)) {
+          continue;
+        }
+        final id = message['ID'] as String;
+        final body = await get('/api/v1/message/$id');
+        final otp = RegExp(r'\b\d{6,10}\b').firstMatch(body['Text'] as String);
+        if (otp != null) return otp.group(0)!;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    }
+    throw StateError('Missing confirmation code in local Mailpit');
   } finally {
     client.close(force: true);
   }
 }
 
 void main() {
+  if (!localIntegration || Uri.parse(projectUrl).host != '127.0.0.1') {
+    throw StateError('Requires a debug build and LOCAL_SUPABASE_TEST_KEY');
+  }
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-
-  setUpAll(() async {
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
-    // Before anything else, so nothing reaches the live project.
-    // With adb reverse on a physical phone, pass --dart-define=USB_TEST=true.
-    await FirebaseAuth.instance.useAuthEmulator(
-      '127.0.0.1',
-      9099,
-      automaticHostMapping: !usb,
-    );
-    FirebaseFirestore.instance.useFirestoreEmulator(
-      '127.0.0.1',
-      8180,
-      automaticHostMapping: !usb,
-    );
-    await FirebaseAuth.instance.signOut();
-  });
 
   testWidgets('two housemates share expenses, check balances and leave', (
     tester,
@@ -103,12 +92,9 @@ void main() {
       await type(find.byType(TextFormField).at(1), password);
       await type(find.byType(TextFormField).last, password);
       await tap(find.text('إنشاء حساب'));
-      await waitFor(find.text('أكّدت بريدي'));
-      await waitFor(find.byWidgetPredicate(
-        (widget) => widget is FilledButton && widget.onPressed != null,
-      ));
-      await verifyLocalEmail(email);
-      await tap(find.text('أكّدت بريدي'));
+      await waitFor(find.text('تأكيد البريد الإلكتروني'));
+      await type(find.byType(TextFormField).last, await localEmailCode(email));
+      await tap(find.text('تأكيد البريد'));
       await waitFor(find.text('بيت جديد'));
     }
 

@@ -21,6 +21,9 @@ class LeaveReview extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 8,
       children: [
+        const Text(
+          'إذا كنت تدفع اشتراك البيت، فالمغادرة لا توقف التجديد. يمكنك إلغاؤه من المتجر قبل المغادرة.',
+        ),
         Text(
           MaterialLocalizations.of(context).formatMonthYear(month),
           style: TextStyle(

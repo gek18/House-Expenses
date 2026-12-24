@@ -60,4 +60,7 @@ class HouseViewModel extends ActionController {
 
   Future<bool> leave(String userId, String houseId) =>
       perform(() => _houses.leaveHouse(userId, expectedHouseId: houseId));
+
+  Future<bool> removeMember(String houseId, String memberId) =>
+      perform(() => _houses.removeMember(houseId, memberId));
 }

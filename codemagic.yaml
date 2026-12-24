@@ -1,0 +1,55 @@
+workflows:
+  sajelha-ios-internal:
+    name: Sajelha iOS - Internal TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: codemagic-prayer-ios
+    environment:
+      flutter: "3.50.3"
+      xcode: "27.2"
+      groups:
+        - sajelha_ios
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.structacode.houseexpenses
+    scripts:
+      - name: Verify Xcode and UIScene configuration
+        script: |
+          set -euo pipefail
+          xcodebuild -version
+          test "$(xcodebuild -version | head -n 1)" = "Xcode 27.2"
+          test "$(xcodebuild -version | tail -n 1)" = "Build version 27B52"
+          scene=$(/usr/libexec/PlistBuddy -c 'Print :UIApplicationSceneManifest:UISceneConfigurations:UIWindowSceneSessionRoleApplication:0:UISceneDelegateClassName' ios/Runner/Info.plist)
+          test "$scene" = '$(PRODUCT_MODULE_NAME).SceneDelegate'
+          grep -Fq 'class SceneDelegate: FlutterSceneDelegate' ios/Runner/SceneDelegate.swift
+          grep -Fq 'FlutterImplicitEngineDelegate' ios/Runner/AppDelegate.swift
+      - name: Restore Firebase client configuration
+        script: |
+          set -euo pipefail
+          printf '%s' "${FIREBASE_OPTIONS_B64:?Missing Firebase options}" | base64 -D > lib/firebase_options.dart
+          grep -Fq 'com.structacode.houseexpenses' lib/firebase_options.dart
+          grep -Fq 'house-expenses-app' lib/firebase_options.dart
+      - name: Resolve Flutter dependencies
+        script: flutter pub get --enforce-lockfile
+      - name: Configure internal distribution signing
+        script: |
+          xcode-project use-profiles --custom-export-options='{"testFlightInternalTestingOnly": true}'
+      - name: Archive signed iOS app
+        script: |
+          set -euo pipefail
+          version=$(awk '/^version:/ {print $2; exit}' pubspec.yaml | cut -d+ -f1)
+          test -n "$version"
+          flutter build ipa --release --no-pub \
+            --build-number="${PROJECT_BUILD_NUMBER:?Missing project build number}" \
+            --obfuscate --split-debug-info="symbols/$version+$PROJECT_BUILD_NUMBER" \
+            --export-options-plist="$HOME/export_options.plist"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - build/ios/archive/*.xcarchive/dSYMs/**/*.dSYM
+      - symbols/**/*
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
+        submit_to_app_store: false

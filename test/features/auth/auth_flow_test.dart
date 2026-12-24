@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:house_expenses/features/auth/data/firebase_auth_service.dart';
+import 'package:house_expenses/features/auth/data/supabase_auth_service.dart';
 import 'package:house_expenses/features/auth/domain/auth_service.dart';
 
 import '../../support/fake_app.dart';
@@ -196,13 +196,13 @@ void main() {
     });
   }
 
-  test('Firebase codes map to failures the user can act on', () {
+  test('Supabase codes map to failures the user can act on', () {
     expect(
-      authFailureFromCode('wrong-password'),
+      authFailureFromCode('invalid_credentials'),
       AuthFailure.invalidCredentials,
     );
     expect(
-      authFailureFromCode('account-exists-with-different-credential'),
+      authFailureFromCode('email_exists'),
       AuthFailure.emailInUse,
     );
     expect(authFailureFromCode('something-new'), AuthFailure.unknown);

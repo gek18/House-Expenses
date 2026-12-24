@@ -270,7 +270,7 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
                         const SizedBox(height: 16),
                         if (action.hasError)
                           Text(
-                            'تعذر الحفظ. تحقق من الاتصال وعضوية المشاركين ثم أعد المحاولة.',
+                            expenseActionError(action.error),
                             style: TextStyle(
                               color: Theme.of(context).colorScheme.error,
                             ),

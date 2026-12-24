@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../../core/currency.dart';
 import '../domain/expense.dart';
@@ -18,6 +19,7 @@ class ExpenseFormArgs {
   final DateTime today;
   final Set<String> choices;
   final Expense? original;
+  late final String creationId = const Uuid().v4();
 }
 
 typedef ExpenseDraft = ({DateTime date, Set<String> selected});
@@ -69,6 +71,8 @@ class ExpenseFormViewModel extends Notifier<ExpenseDraft> {
     if (!canPreview(amount, description)) return null;
     return Expense(
       id: args.original?.id ?? '',
+      version: args.original?.version ?? 0,
+      creationId: args.original == null ? args.creationId : null,
       description: description.trim(),
       amount: parseMinorUnits(amount, args.currency)!,
       date: state.date,

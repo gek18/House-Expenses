@@ -2,11 +2,12 @@ enum SignInMethod { email, google, apple }
 
 const minimumPasswordLength = 8;
 
-// Match Firebase Auth's non-alphanumeric character set.
+// Symbols accepted by the app's password form.
 const _passwordSymbols = r'''^$*.[]{}()?"!@#%&/\,><':;|_~`-''';
 
-bool isValidNewPassword(String value) =>
+bool isValidNewPassword(String value, {bool requireDigit = false}) =>
     value.runes.length >= minimumPasswordLength &&
+    (!requireDigit || value.contains(RegExp('[0-9]'))) &&
     value.contains(RegExp('[A-Z]')) &&
     value.contains(RegExp('[a-z]')) &&
     value.split('').any((character) => _passwordSymbols.contains(character));
@@ -32,7 +33,14 @@ enum AuthFailure implements Exception {
   cleanupUnavailable,
   appleRevocation,
   unverified,
+  invalidCode,
+  unchangedPassword,
   unknown,
+}
+
+abstract interface class EmailCodeAuth implements AuthService {
+  Future<void> confirmEmail(String email, String code);
+  Future<void> recoverPassword(String email, String code, String password);
 }
 
 abstract interface class AuthService {

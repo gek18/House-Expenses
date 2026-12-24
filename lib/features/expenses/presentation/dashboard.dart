@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../services/ads.dart';
 import '../../../core/currency.dart';
 import '../../../core/midnight.dart';
 import '../domain/expense.dart';
@@ -180,6 +181,7 @@ class Dashboard extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _summary(context, model),
+              const AdSlot(),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                 child: Column(
@@ -222,9 +224,16 @@ class EmptyExpenses extends StatelessWidget {
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Icons.receipt_long_outlined, color: context.ink.secondary, size: 32),
+        Icon(
+          Icons.receipt_long_outlined,
+          color: context.ink.secondary,
+          size: 32,
+        ),
         SizedBox(height: 8),
-        Text('لا توجد مصاريف بعد', style: TextStyle(color: context.ink.secondary)),
+        Text(
+          'لا توجد مصاريف بعد',
+          style: TextStyle(color: context.ink.secondary),
+        ),
         Text(
           'اضغط على + لإضافة مصروف، أو افتح السكان لدعوة زملائك.',
           textAlign: TextAlign.center,

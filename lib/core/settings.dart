@@ -2,9 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'appearance.dart';
+import '../services/house_services.dart';
 import 'midnight.dart';
 
-enum _Action { appearance, account }
+enum _Action { appearance, account, alerts, plans }
 
 class SettingsButton extends StatelessWidget {
   const SettingsButton({super.key, required this.onAccount});
@@ -12,43 +13,54 @@ class SettingsButton extends StatelessWidget {
   final VoidCallback onAccount;
 
   @override
-  Widget build(BuildContext context) => PopupMenuButton<_Action>(
-    key: const ValueKey('settings'),
-    tooltip: 'الإعدادات',
-    position: PopupMenuPosition.under,
-    icon: const Icon(Icons.settings_outlined),
-    itemBuilder: (_) => [
-      for (final (action, icon, label) in const [
-        (_Action.appearance, Icons.contrast, 'المظهر'),
-        (_Action.account, Icons.person_outline, 'الحساب'),
-      ])
-        PopupMenuItem<_Action>(
-          key: ValueKey(action.name),
-          value: action,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon),
-              const SizedBox(width: 12),
-              Flexible(child: Text(label)),
-            ],
+  Widget build(BuildContext context) {
+    final services = context.findAncestorStateOfType<HouseServicesState>();
+    return PopupMenuButton<_Action>(
+      key: const ValueKey('settings'),
+      tooltip: 'الإعدادات',
+      position: PopupMenuPosition.under,
+      icon: const Icon(Icons.settings_outlined),
+      itemBuilder: (_) => [
+        for (final (action, icon, label) in [
+          if (services != null) ...[
+            (_Action.alerts, Icons.notifications_outlined, 'الإشعارات'),
+            (_Action.plans, Icons.workspace_premium_outlined, 'الاشتراكات'),
+          ],
+          (_Action.appearance, Icons.contrast, 'المظهر'),
+          (_Action.account, Icons.person_outline, 'الحساب'),
+        ])
+          PopupMenuItem<_Action>(
+            key: ValueKey(action.name),
+            value: action,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon),
+                const SizedBox(width: 12),
+                Flexible(child: Text(label)),
+              ],
+            ),
           ),
-        ),
-    ],
-    onSelected: (action) {
-      if (action == _Action.account) {
-        onAccount();
-        return;
-      }
-      showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
-        showDragHandle: true,
-        builder: (_) => const _AppearanceSheet(),
-      );
-    },
-  );
+      ],
+      onSelected: (action) {
+        if (action == _Action.alerts || action == _Action.plans) {
+          services?.settings(notifications: action == _Action.alerts);
+          return;
+        }
+        if (action == _Action.account) {
+          onAccount();
+          return;
+        }
+        showModalBottomSheet<void>(
+          context: context,
+          isScrollControlled: true,
+          useSafeArea: true,
+          showDragHandle: true,
+          builder: (_) => const _AppearanceSheet(),
+        );
+      },
+    );
+  }
 }
 
 class _AppearanceSheet extends ConsumerWidget {
@@ -68,7 +80,8 @@ class _AppearanceSheet extends ConsumerWidget {
             const SizedBox(height: 20),
             LayoutBuilder(
               builder: (context, bounds) {
-                final wide = bounds.maxWidth >= 330 &&
+                final wide =
+                    bounds.maxWidth >= 330 &&
                     MediaQuery.textScalerOf(context).scale(14) <= 17;
                 return Wrap(
                   alignment: WrapAlignment.center,
@@ -81,7 +94,9 @@ class _AppearanceSheet extends ConsumerWidget {
                       (ThemeMode.system, 'حسب النظام'),
                     ])
                       SizedBox(
-                        width: wide ? (bounds.maxWidth - 20) / 3 : bounds.maxWidth,
+                        width: wide
+                            ? (bounds.maxWidth - 20) / 3
+                            : bounds.maxWidth,
                         child: _Choice(
                           mode: mode,
                           label: label,
@@ -91,9 +106,12 @@ class _AppearanceSheet extends ConsumerWidget {
                             final saved = await ref
                                 .read(appearanceProvider.notifier)
                                 .select(mode);
-                            if (!saved && context.mounted &&
+                            if (!saved &&
+                                context.mounted &&
                                 ref.read(appearanceProvider) == mode) {
-                              context.notifyUser('تعذّر حفظ المظهر. اضغط عليه للمحاولة مجدداً.');
+                              context.notifyUser(
+                                'تعذّر حفظ المظهر. اضغط عليه للمحاولة مجدداً.',
+                              );
                             }
                           },
                         ),
@@ -160,7 +178,11 @@ class _Choice extends StatelessWidget {
         child: compact
             ? Row(
                 spacing: 10,
-                children: [preview, Expanded(child: title), check],
+                children: [
+                  preview,
+                  Expanded(child: title),
+                  check,
+                ],
               )
             : Column(
                 spacing: 10,
@@ -181,7 +203,14 @@ class _Preview extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     canvas.scale(size.width / 100, size.height / 120);
     final paint = Paint();
-    void box(double x, double y, double w, double h, Color color, [double r = 3]) {
+    void box(
+      double x,
+      double y,
+      double w,
+      double h,
+      Color color, [
+      double r = 3,
+    ]) {
       canvas.drawRRect(
         RRect.fromRectAndRadius(Rect.fromLTWH(x, y, w, h), Radius.circular(r)),
         paint..color = color,
@@ -189,7 +218,10 @@ class _Preview extends CustomPainter {
     }
 
     void dashboard(Midnight palette) {
-      canvas.drawRect(const Rect.fromLTWH(0, 0, 100, 120), paint..color = palette.canvas);
+      canvas.drawRect(
+        const Rect.fromLTWH(0, 0, 100, 120),
+        paint..color = palette.canvas,
+      );
       box(65, 9, 25, 4, palette.secondary);
       box(10, 8, 6, 6, palette.secondary);
       box(49, 23, 41, 8, palette.text);
@@ -204,7 +236,11 @@ class _Preview extends CustomPainter {
         box(10, y + 3, 17, 4, palette.text);
       }
       box(7, 101, 86, 14, palette.tile, 7);
-      canvas.drawCircle(const Offset(50, 108), 6, paint..color = Midnight.accent);
+      canvas.drawCircle(
+        const Offset(50, 108),
+        6,
+        paint..color = Midnight.accent,
+      );
       for (final x in [17.0, 32.0, 68.0, 83.0]) {
         canvas.drawCircle(Offset(x, 108), 2, paint..color = palette.secondary);
       }
@@ -213,7 +249,13 @@ class _Preview extends CustomPainter {
     if (mode != ThemeMode.light) dashboard(const Midnight());
     if (mode == ThemeMode.dark) return;
     if (mode == ThemeMode.system) {
-      canvas.clipPath(Path()..lineTo(66, 0)..lineTo(34, 120)..lineTo(0, 120)..close());
+      canvas.clipPath(
+        Path()
+          ..lineTo(66, 0)
+          ..lineTo(34, 120)
+          ..lineTo(0, 120)
+          ..close(),
+      );
     }
     dashboard(Midnight.ivory);
   }

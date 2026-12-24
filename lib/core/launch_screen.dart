@@ -2,7 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The native launch window already displays the spine. Keep the same
-/// timeline across Firebase initialization and the first auth event.
+/// timeline across startup and the first auth event.
 class LaunchScreen extends StatelessWidget {
   const LaunchScreen(this.progress, {super.key});
 

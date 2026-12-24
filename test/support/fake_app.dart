@@ -100,6 +100,7 @@ class FakeHouseRepository implements HouseRepository {
     House(
       id: 'h',
       name: houseName,
+      ownerId: userId,
       currency: currency,
       inviteCode: 'ABCD2345',
       members: [(id: userId, name: memberName)],
@@ -124,6 +125,22 @@ class FakeHouseRepository implements HouseRepository {
   @override
   Future<void> leaveHouse(String userId, {String? expectedHouseId}) =>
       _do('leave $expectedHouseId', null);
+
+  @override
+  Future<void> removeMember(String houseId, String memberId) {
+    final current = house!;
+    return _do(
+      'remove $memberId from $houseId',
+      House(
+        id: current.id,
+        ownerId: current.ownerId,
+        name: current.name,
+        currency: current.currency,
+        inviteCode: current.inviteCode,
+        members: current.members.where((m) => m.id != memberId).toList(),
+      ),
+    );
+  }
 }
 
 class FakeExpenses implements ExpenseRepository {
@@ -155,7 +172,7 @@ class FakeExpenses implements ExpenseRepository {
   }
 
   @override
-  Future<void> remove(String houseId, String id) async {
+  Future<void> remove(String houseId, String id, {int expectedVersion = 0}) async {
     items.removeWhere((e) => e.id == id);
     changes.add(null);
   }
